@@ -4,10 +4,12 @@ import { readFileSync } from "node:fs";
 
 import {
   decodeGif,
+  detectColorMode,
   downsample,
   fitSize,
   playFrames,
   renderGif,
+  rgbToAnsi256,
   toAnsiLines,
 } from "../src/render.js";
 
@@ -76,6 +78,35 @@ test("toAnsiLines: top+bottom draws half-block with fg and bg", () => {
   assert.match(lines[0], /\x1b\[48;2;0;0;255m/);
   assert.ok(lines[0].includes("▀"));
   assert.ok(lines[0].endsWith("\x1b[0m"));
+});
+
+test("detectColorMode picks truecolor only for capable terminals", () => {
+  assert.equal(detectColorMode({ COLORTERM: "truecolor" }), "truecolor");
+  assert.equal(detectColorMode({ COLORTERM: "24bit" }), "truecolor");
+  assert.equal(detectColorMode({ TERM: "xterm-kitty" }), "truecolor");
+  assert.equal(detectColorMode({ TERM_PROGRAM: "iTerm.app" }), "truecolor");
+  assert.equal(detectColorMode({ TERM_PROGRAM: "vscode" }), "truecolor");
+  assert.equal(detectColorMode({ TERM: "xterm-256color", TERM_PROGRAM: "Apple_Terminal" }), "256");
+  assert.equal(detectColorMode({ TERM: "xterm-256color" }), "256");
+  assert.equal(detectColorMode({}), "256");
+});
+
+test("rgbToAnsi256 maps to color cube and grayscale ramp", () => {
+  assert.equal(rgbToAnsi256(255, 0, 0), 196);
+  assert.equal(rgbToAnsi256(0, 0, 255), 21);
+  assert.equal(rgbToAnsi256(0, 0, 0), 16);
+  assert.equal(rgbToAnsi256(255, 255, 255), 231);
+  assert.equal(rgbToAnsi256(128, 128, 128), 244);
+});
+
+test("toAnsiLines: 256-color fallback emits 38;5 / 48;5 codes", () => {
+  const rgba = new Uint8ClampedArray([
+    255, 0, 0, 255, 0, 0, 255, 255,
+  ]);
+  const lines = toAnsiLines(rgba, 1, 2, { truecolor: false });
+  assert.match(lines[0], /\x1b\[38;5;196m/);
+  assert.match(lines[0], /\x1b\[48;5;21m/);
+  assert.ok(!lines[0].includes("38;2;"));
 });
 
 test("toAnsiLines: only bottom pixel -> lower half block, default bg", () => {

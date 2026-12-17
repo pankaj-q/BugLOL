@@ -20,6 +20,13 @@ export interface ReactOptions {
 
 export const ASSETS: Readonly<Record<Kind, string>>;
 export const MESSAGES: Readonly<Record<Kind, string>>;
+export const STATUS: Readonly<Record<Kind, { color: string; label: string; hint: string }>>;
+
+/** Colored status line printed above the GIF. */
+export function headerText(kind: string): string;
+
+/** Colored caption printed below the GIF. */
+export function captionText(kind: string): string;
 
 /** Absolute path to the GIF for a reaction kind, or null for unknown kinds. */
 export function assetPath(kind: string): string | null;

@@ -32,6 +32,11 @@ test("assetPath resolves bundled GIFs and rejects unknown kinds", () => {
 });
 
 test("react renders GIF and message for each kind on a TTY", async () => {
+  const expected = {
+    success: ["\x1b[1;92m", "SUCCESS", "code finished cleanly"],
+    error: ["\x1b[1;91m", "ERROR", "code crashed"],
+    port: ["\x1b[1;93m", "PORT BUSY", "port already in use"],
+  };
   for (const kind of ["success", "error", "port"]) {
     const stream = memoryStream();
     await react(kind, { stream, env: {}, config: DEFAULT_CONFIG, ...fast });
@@ -40,7 +45,25 @@ test("react renders GIF and message for each kind on a TTY", async () => {
     assert.ok(out.includes("\x1b[?25h"), `${kind} restores cursor`);
     assert.ok(out.includes("▀") || out.includes("▄"), `${kind} draws half-blocks`);
     assert.ok(out.includes(MESSAGES[kind]), `${kind} prints message`);
+    for (const token of expected[kind]) {
+      assert.ok(out.includes(token), `${kind} output includes ${token}`);
+    }
+    // caption is colored with the status color and reset afterwards
+    assert.ok(out.includes(`${expected[kind][0]}${MESSAGES[kind]}\x1b[0m`), `${kind} colored caption`);
   }
+});
+
+test("react uses truecolor codes when the terminal supports them", async () => {
+  const stream = memoryStream();
+  await react("success", {
+    stream,
+    env: { COLORTERM: "truecolor" },
+    config: DEFAULT_CONFIG,
+    ...fast,
+  });
+  const out = stream.chunks.join("");
+  assert.match(out, /\x1b\[38;2;\d+;\d+;\d+m/);
+  assert.ok(!/\x1b\[38;5;/.test(out));
 });
 
 test("react is silent in CI, NO_COLOR, disabled config, and non-TTY", async () => {

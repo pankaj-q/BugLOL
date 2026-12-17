@@ -7,7 +7,7 @@
 import { writeSync } from "node:fs";
 
 import { isEnabledFor, isSilent, loadConfig } from "./config.js";
-import { MESSAGES, assetPath, react } from "./index.js";
+import { assetPath, captionText, headerText, react } from "./index.js";
 import { renderGifStatic } from "./render.js";
 
 const REGISTERED = Symbol.for("buglol.auto.registered");
@@ -34,7 +34,7 @@ function installHooks() {
     try {
       if (!allowed(kind)) return;
       const frame = renderGifStatic(assetPath(kind));
-      if (frame) writeSync(1, `\n${frame}${MESSAGES[kind]}\n`);
+      if (frame) writeSync(1, headerText(kind) + frame + captionText(kind));
     } catch {
       // ignore — exit is already in progress
     }

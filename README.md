@@ -33,7 +33,7 @@
 - **Zero configuration** — works the moment you run it
 - **Two ways to use** — wrap any command, or add a single import
 - **Smart detection** — success, crash, and `EADDRINUSE` port conflicts
-- **Works everywhere** — truecolor half-block rendering in any modern terminal, with real transparency
+- **Works everywhere** — half-block rendering with automatic truecolor → 256-color fallback, real transparency, and color-coded status headers (green success, red error, amber port busy)
 - **Respectful by default** — silent in CI, with `NO_COLOR`, on non-TTY output, or when disabled
 - **Safe by design** — never crashes your app, never hides errors, never changes the exit code
 - **Tiny** — ~72 KB packed, 1 pure-JS runtime dependency, no native modules
@@ -108,7 +108,7 @@ All keys are optional; invalid values are ignored.
 
 ## How it works
 
-**BugLOL** decodes the bundled GIFs with [`gifuct-js`](https://www.npmjs.com/package/gifuct-js) and renders them as half-block (`▀`) ANSI frames, using a pixel of the image per terminal cell. Transparent pixels stay transparent, animation is capped at 2 seconds, the cursor is hidden only while playing and always restored, and the final frame stays on screen with the caption underneath.
+**BugLOL** decodes the bundled GIFs with [`gifuct-js`](https://www.npmjs.com/package/gifuct-js) and renders them as half-block (`▀`) ANSI frames, using a pixel of the image per terminal cell. Colors are detected automatically: 24-bit truecolor where supported, otherwise a nearest-match xterm-256 palette (so it still renders on macOS Terminal.app and similar). Each reaction starts with a colored status line (`● SUCCESS` green, `● ERROR` red, `● PORT BUSY` amber), the caption below matches that color, transparent pixels stay transparent, animation is capped at 2 seconds, the cursor is hidden only while playing and always restored, and the final frame stays on screen with the caption underneath.
 
 No images are downloaded, no telemetry is collected, and nothing is written outside your terminal.
 

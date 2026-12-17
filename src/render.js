@@ -1,11 +1,12 @@
 // Terminal rendering: half-block ANSI GIF animation.
-// Works in every modern terminal (truecolor); transparent GIF pixels stay transparent.
+// Truecolor terminals get 24-bit colors; everything else falls back to xterm-256.
+// Transparent GIF pixels stay transparent.
 
 import { readFileSync } from "node:fs";
 import { parseGIF, decompressFrames } from "gifuct-js";
 
-export const MAX_COLS = 40;
-export const MAX_LINES = 16;
+export const MAX_COLS = 48;
+export const MAX_LINES = 18;
 export const MAX_DURATION_MS = 2000;
 
 const HIDE_CURSOR = "\x1b[?25l";
@@ -15,6 +16,69 @@ const BG_DEFAULT = "\x1b[49m";
 const ALPHA_CUTOFF = 48;
 
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const TRUE_COLOR_TERM_PROGRAMS = new Set(["iterm.app", "wezterm", "vscode", "ghostty", "hyper", "tabby", "rio"]);
+
+/**
+ * Decide between 24-bit color and xterm-256 based on terminal environment.
+ *
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {"truecolor" | "256"}
+ */
+export function detectColorMode(env = process.env) {
+  const colorterm = String(env.COLORTERM ?? "").toLowerCase();
+  if (colorterm.includes("truecolor") || colorterm.includes("24bit")) return "truecolor";
+
+  const term = String(env.TERM ?? "").toLowerCase();
+  if (/(truecolor|direct|kitty|alacritty|wezterm|ghostty|foot)/.test(term)) return "truecolor";
+
+  const program = String(env.TERM_PROGRAM ?? "").toLowerCase();
+  if (TRUE_COLOR_TERM_PROGRAMS.has(program)) return "truecolor";
+
+  return "256";
+}
+
+const CUBE_LEVELS = [0, 95, 135, 175, 215, 255];
+
+function nearestCubeLevel(value) {
+  let best = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < CUBE_LEVELS.length; i++) {
+    const dist = Math.abs(CUBE_LEVELS[i] - value);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = i;
+    }
+  }
+  return best;
+}
+
+/**
+ * Map an RGB color to the nearest xterm-256 palette index (color cube or
+ * grayscale ramp; the theme-dependent first 16 colors are avoided).
+ *
+ * @param {number} r
+ * @param {number} g
+ * @param {number} b
+ * @returns {number}
+ */
+export function rgbToAnsi256(r, g, b) {
+  const ri = nearestCubeLevel(r);
+  const gi = nearestCubeLevel(g);
+  const bi = nearestCubeLevel(b);
+  const cubeIndex = 16 + 36 * ri + 6 * gi + bi;
+  const cr = CUBE_LEVELS[ri];
+  const cg = CUBE_LEVELS[gi];
+  const cb = CUBE_LEVELS[bi];
+  const cubeDist = (r - cr) ** 2 + (g - cg) ** 2 + (b - cb) ** 2;
+
+  const avg = (r + g + b) / 3;
+  const grayStep = Math.max(0, Math.min(23, Math.round((avg - 8) / 10)));
+  const grayLevel = 8 + 10 * grayStep;
+  const grayDist = (r - grayLevel) ** 2 + (g - grayLevel) ** 2 + (b - grayLevel) ** 2;
+
+  return grayDist < cubeDist ? 232 + grayStep : cubeIndex;
+}
 
 /**
  * Decode a GIF buffer into fully composited RGBA frames (disposal handled).
@@ -156,13 +220,25 @@ export function downsample(rgba, srcW, srcH, dstW, dstH) {
 /**
  * Convert RGBA pixels into half-block ANSI lines ("▀" = top pixel fg, bottom bg).
  * Transparent pixels emit spaces with default background.
+ * Uses 24-bit color by default; pass `{ truecolor: false }` to emit xterm-256 codes.
  *
  * @param {Uint8ClampedArray} rgba
  * @param {number} width
  * @param {number} height
+ * @param {{ truecolor?: boolean }} [options]
  * @returns {string[]}
  */
-export function toAnsiLines(rgba, width, height) {
+export function toAnsiLines(rgba, width, height, options = {}) {
+  const truecolor = options.truecolor !== false;
+  const fgCode = (px) =>
+    truecolor
+      ? `\x1b[38;2;${px[0]};${px[1]};${px[2]}m`
+      : `\x1b[38;5;${rgbToAnsi256(px[0], px[1], px[2])}m`;
+  const bgCode = (px) =>
+    truecolor
+      ? `\x1b[48;2;${px[0]};${px[1]};${px[2]}m`
+      : `\x1b[48;5;${rgbToAnsi256(px[0], px[1], px[2])}m`;
+
   const rows = Math.ceil(height / 2);
   const lines = [];
   for (let row = 0; row < rows; row++) {
@@ -184,15 +260,15 @@ export function toAnsiLines(rgba, width, height) {
       }
 
       const chosen = top ?? bottom;
-      const f = `${chosen[0]};${chosen[1]};${chosen[2]}`;
+      const f = fgCode(chosen);
       if (f !== fg) {
-        out += `\x1b[38;2;${f}m`;
+        out += f;
         fg = f;
       }
       if (top && bottom) {
-        const b = `${bottom[0]};${bottom[1]};${bottom[2]}`;
+        const b = bgCode(bottom);
         if (b !== bg) {
-          out += `\x1b[48;2;${b}m`;
+          out += b;
           bg = b;
         }
         out += "▀";
@@ -296,8 +372,11 @@ export async function renderGif(gifPath, options = {}) {
     if (gif.frames.length === 0) return;
 
     const size = displaySize(gif, stream, options);
+    const truecolor = detectColorMode(options.env ?? process.env) === "truecolor";
     const frameLines = gif.frames.map((frame) =>
-      toAnsiLines(downsample(frame.rgba, gif.width, gif.height, size.width, size.height), size.width, size.height),
+      toAnsiLines(downsample(frame.rgba, gif.width, gif.height, size.width, size.height), size.width, size.height, {
+        truecolor,
+      }),
     );
     const delays = gif.frames.map((frame) => frame.delay);
 
@@ -323,11 +402,13 @@ export function renderGifStatic(gifPath, options = {}) {
     const gif = decodeGif(readFileSync(gifPath));
     if (gif.frames.length === 0) return "";
     const size = displaySize(gif, stream, options);
+    const truecolor = detectColorMode(options.env ?? process.env) === "truecolor";
     const first = gif.frames[0];
     const lines = toAnsiLines(
       downsample(first.rgba, gif.width, gif.height, size.width, size.height),
       size.width,
       size.height,
+      { truecolor },
     );
     return lines.map((line) => `${line}\x1b[K`).join("\n") + "\n";
   } catch {
