@@ -25,7 +25,7 @@
 | Outcome | Reaction |
 | --- | --- |
 | Code ran successfully | 🎉 *Congratulations, App Pro coder bn gye he* |
-| Code crashed | 🐛 *well well well , Me hu bug !* |
+| Code crashed | 🐛 *Main bug hun re* |
 | Port already in use | 🚧 *Port is busy. jaise wo busy rhti he - chal doosra try krle.* |
 
 ## Features

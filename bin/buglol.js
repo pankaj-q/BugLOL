@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { constants } from "node:os";
 import { fileURLToPath } from "node:url";
 
-import { classify } from "../src/detect.js";
+import { classify, isPortBusy } from "../src/detect.js";
 import { runningAfterMs } from "../src/config.js";
 import { react } from "../src/index.js";
 
@@ -97,6 +97,26 @@ async function main() {
   process.on("SIGINT", onSigint);
   process.on("SIGTERM", onSigterm);
 
+  // Dev servers and watchers never exit on success, and tools like nodemon
+  // also stay alive after EADDRINUSE. Detect port conflicts as soon as they
+  // hit stderr, cancel the success timer, and react only once.
+  let runningSuccessShown = false;
+  let portShown = false;
+  let runningReaction = null;
+  let portReaction = null;
+  let runningTimer = null;
+
+  const showPortOnce = () => {
+    if (portShown) return;
+    portShown = true;
+    if (runningTimer) {
+      clearTimeout(runningTimer);
+      runningTimer = null;
+    }
+    const previous = runningReaction ?? Promise.resolve();
+    portReaction = previous.then(() => react("port")).catch(() => {});
+  };
+
   if (child.stderr) {
     child.stderr.on("data", (chunk) => {
       try {
@@ -105,25 +125,24 @@ async function main() {
         // ignore
       }
       stderrTail = (stderrTail + chunk.toString("utf8")).slice(-MAX_STDERR_TAIL);
+      if (!portShown && isPortBusy(stderrTail)) showPortOnce();
     });
   }
 
-  // Dev servers and watchers never exit on success. If the child is still
-  // alive after a short grace period, react once as success ("code is
-  // running"); the timer is unref'd so it never delays a normal exit.
-  let runningSuccessShown = false;
-  let runningReaction = null;
+  // If the child is still alive after a short grace period, react once as
+  // success ("code is running"); the timer is unref'd so it never delays a
+  // normal exit.
   const graceMs = runningAfterMs(process.env);
-  const runningTimer =
-    graceMs > 0
-      ? setTimeout(() => {
-          if (child.exitCode === null && child.signalCode === null) {
-            runningSuccessShown = true;
-            runningReaction = react("success").catch(() => {});
-          }
-        }, graceMs)
-      : null;
-  runningTimer?.unref?.();
+  if (graceMs > 0) {
+    runningTimer = setTimeout(() => {
+      runningTimer = null;
+      if (!portShown && child.exitCode === null && child.signalCode === null) {
+        runningSuccessShown = true;
+        runningReaction = react("success").catch(() => {});
+      }
+    }, graceMs);
+    runningTimer.unref?.();
+  }
 
   const { code, signal } = await new Promise((resolve) => {
     let settled = false;
@@ -156,9 +175,12 @@ async function main() {
   }
 
   const kind = classify({ code, signal, stderr: stderrTail, error: spawnError });
-  if (kind === "success" && runningSuccessShown) {
+  if (kind === "port" && portShown) {
+    await portReaction;
+  } else if (kind === "success" && runningSuccessShown) {
     await runningReaction;
   } else if (kind) {
+    await portReaction;
     await runningReaction;
     await react(kind);
   }

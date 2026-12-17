@@ -182,7 +182,7 @@ test("react uses native inline image and still prints colored header/caption", a
   const out = stream.chunks.join("");
   assert.match(out, /\x1b\[1;91m● ERROR\x1b\[0m/);
   assert.ok(out.includes("\x1b]1337;File=inline=1;"));
-  assert.ok(out.includes("\x1b[1;91m🐛 well well well , Me hu bug !\x1b[0m"));
+  assert.ok(out.includes("\x1b[1;91m🐛 Main bug hun re\x1b[0m"));
   assert.ok(!out.includes("▀"));
 });
 

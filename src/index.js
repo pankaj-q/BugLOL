@@ -20,7 +20,7 @@ export const ASSETS = Object.freeze({
 /** @type {Readonly<Record<Kind, string>>} */
 export const MESSAGES = Object.freeze({
   success: "🎉 Congratulations, App Pro coder bn gye he",
-  error: "🐛 well well well , Me hu bug !",
+  error: "🐛 Main bug hun re",
   port: "🚧 Port is busy. jaise wo busy rhti he - chal doosra try krle.",
 });
 

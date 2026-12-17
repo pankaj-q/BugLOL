@@ -89,7 +89,7 @@ test("PTY: wrapper reacts on success / crash / port busy", async (t) => {
 
   const crash = runInPty([NODE, BIN, NODE, `${FIXTURES}crash.js`]);
   assert.equal(crash.status, 1);
-  assert.match(crash.stdout, /Me hu bug/);
+  assert.match(crash.stdout, /Main bug hun re/);
 
   const server = createServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -115,6 +115,21 @@ test("PTY: wrapper reacts success while a long-running process is still alive", 
   assert.equal((slow.stdout.match(/Congratulations/g) ?? []).length, 1);
 });
 
+test("PTY: wrapper detects EADDRINUSE while nodemon-like child stays alive", (t) => {
+  if (!usesPty) return t.skip("pseudo-terminal test needs a Unix pty");
+
+  const script =
+    'console.error("Error: listen EADDRINUSE: address already in use :::5001");' +
+    'setTimeout(() => process.kill(process.pid, "SIGINT"), 300);';
+  const res = runInPty([NODE, BIN, NODE, "-e", script], {
+    BUGLOL_RUNNING_AFTER_MS: "80",
+  });
+  assert.equal(res.status, 130, res.stderr);
+  assert.match(res.stdout, /Port is busy/);
+  assert.equal((res.stdout.match(/Port is busy/g) ?? []).length, 1);
+  assert.ok(!res.stdout.includes("Congratulations"));
+});
+
 test("PTY: wrapper still reacts error when a running process fails", (t) => {
   if (!usesPty) return t.skip("pseudo-terminal test needs a Unix pty");
 
@@ -124,7 +139,7 @@ test("PTY: wrapper still reacts error when a running process fails", (t) => {
   );
   assert.equal(slowFail.status, 1, slowFail.stderr);
   assert.match(slowFail.stdout, /Congratulat/);
-  assert.match(slowFail.stdout, /Me hu bug/);
+  assert.match(slowFail.stdout, /Main bug hun re/);
 });
 
 test("PTY: auto-import reacts success while a long-running process is still alive", (t) => {
@@ -148,7 +163,7 @@ test("PTY: auto-import reacts on success and crash without changing exit codes",
 
   const crash = runInPty([NODE, `${FIXTURES}crash_auto.js`]);
   assert.equal(crash.status, 1);
-  assert.match(crash.stdout, /Me hu bug/);
+  assert.match(crash.stdout, /Main bug hun re/);
   assert.match(crash.stdout, /fixture-auto-boom/);
 });
 
