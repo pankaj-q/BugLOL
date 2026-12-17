@@ -1,0 +1,12 @@
+{
+  "name": "gif",
+  "version": "1.0.0",
+  "description": "extension for conterting you error with gif",
+  "license": "MIT",
+  "author": "Pankaj",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  }
+}
