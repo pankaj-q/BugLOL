@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { inflateSync } from "node:zlib";
 
 import {
@@ -11,6 +13,7 @@ import {
   kittyStaticSequence,
   kittyTransmit,
   nativeBox,
+  vscodeImagesEnabled,
 } from "../src/native.js";
 import { renderGif, renderGifStatic } from "../src/render.js";
 
@@ -43,16 +46,32 @@ test("detectImageProtocol recognizes iTerm2, WezTerm, kitty, Ghostty", () => {
 });
 
 test("detectImageProtocol falls back to half-blocks elsewhere and in tmux", () => {
-  assert.equal(detectImageProtocol({ TERM_PROGRAM: "vscode", TERM: "xterm-256color" }), null);
-  assert.equal(detectImageProtocol({ TERM_PROGRAM: "Apple_Terminal" }), null);
+  assert.equal(detectImageProtocol({ TERM_PROGRAM: "Apple_Terminal", TERM: "xterm-256color" }), null);
   assert.equal(detectImageProtocol({}), null);
   assert.equal(detectImageProtocol({ TERM: "xterm-kitty", TMUX: "/tmp/tmux-0/default,1,0" }), null);
   assert.equal(detectImageProtocol({ TERM_PROGRAM: "iTerm.app", STY: "123.pts" }), null);
 });
 
+test("vscodeImagesEnabled reads workspace settings and respects gpuAcceleration", () => {
+  const dir = mkdtempSync(join(tmpdir(), "buglol-vscode-"));
+  mkdirSync(join(dir, ".vscode"));
+  writeFileSync(join(dir, ".vscode", "settings.json"), '{ "terminal.integrated.enableImages": true }');
+  assert.equal(vscodeImagesEnabled({}, dir), true);
+
+  writeFileSync(
+    join(dir, ".vscode", "settings.json"),
+    '{\n // comment\n "terminal.integrated.enableImages": true,\n "terminal.integrated.gpuAcceleration": "off",\n}',
+  );
+  assert.equal(vscodeImagesEnabled({}, dir), false);
+
+  writeFileSync(join(dir, ".vscode", "settings.json"), '{ "terminal.integrated.enableImages": false }');
+  assert.equal(vscodeImagesEnabled({}, dir), false);
+});
+
 test("BUGLOL_PROTOCOL overrides detection", () => {
   assert.equal(detectImageProtocol({ BUGLOL_PROTOCOL: "iterm" }), "iterm");
   assert.equal(detectImageProtocol({ BUGLOL_PROTOCOL: "kitty" }), "kitty");
+  assert.equal(detectImageProtocol({ BUGLOL_PROTOCOL: "xterm" }), "xterm");
   assert.equal(detectImageProtocol({ BUGLOL_PROTOCOL: "half", TERM_PROGRAM: "iTerm.app" }), null);
   assert.equal(detectImageProtocol({ BUGLOL_PROTOCOL: "none", TERM: "xterm-kitty" }), null);
 });
@@ -167,11 +186,37 @@ test("react uses native inline image and still prints colored header/caption", a
   assert.ok(!out.includes("▀"));
 });
 
-test("renderGif still uses half-blocks in VS Code terminal", async () => {
+test("renderGif sends animated frames for xterm.js image terminals", async () => {
   const stream = memoryStream();
   await renderGif(SUCCESS_PATH, {
     stream,
-    env: { TERM_PROGRAM: "vscode", TERM: "xterm-256color" },
+    env: { BUGLOL_PROTOCOL: "xterm" },
+    maxDurationMs: 10,
+    sleep: async () => {},
+  });
+  const output = stream.chunks.join("");
+  assert.ok(output.includes("a=T,f=100,"));
+  assert.match(output, /c=\d+,r=\d+,C=1/);
+  assert.ok(output.endsWith("\n"));
+  assert.ok(!output.includes("▀") && !output.includes("▄"));
+  // 17 source frames, sent once per loop
+  assert.ok((output.match(/a=T,f=100,/g) ?? []).length >= 17);
+});
+
+test("renderGifStatic sends one frame for xterm.js image terminals", () => {
+  const out = renderGifStatic(SUCCESS_PATH, {
+    stream: memoryStream(),
+    env: { BUGLOL_PROTOCOL: "xterm" },
+  });
+  assert.match(out, /^\x1b_Ga=T,f=100,i=\d+,q=2,c=\d+,r=\d+,C=1,m=[01];/);
+  assert.ok(out.endsWith("\n"));
+});
+
+test("renderGif still uses half-blocks in VS Code terminal when images are disabled", async () => {
+  const stream = memoryStream();
+  await renderGif(SUCCESS_PATH, {
+    stream,
+    env: { TERM_PROGRAM: "vscode", TERM: "xterm-256color", BUGLOL_PROTOCOL: "half" },
     maxDurationMs: 10,
     sleep: async () => {},
   });

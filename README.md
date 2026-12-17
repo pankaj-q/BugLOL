@@ -34,6 +34,7 @@
 - **Two ways to use** — wrap any command, or add a single import
 - **Smart detection** — success, crash, and `EADDRINUSE` port conflicts
 - **Real GIFs in modern terminals** — native inline-image protocols for iTerm2, WezTerm, kitty, and Ghostty (full resolution, original animation)
+- **Crisp images in Cursor / VS Code** — enable `terminal.integrated.enableImages` and BugLOL automatically renders the full-resolution cat there too (animated frame-by-frame)
 - **Works everywhere else** — automatic half-block (`▀`) fallback (VS Code terminal, macOS Terminal.app, Windows Terminal, etc.) with truecolor → 256-color fallback, edge sharpening, real transparency, color-coded status headers (green success, red error, amber port busy), and full-terminal-height scaling
 - **Respectful by default** — silent in CI, with `NO_COLOR`, on non-TTY output, or when disabled
 - **Safe by design** — never crashes your app, never hides errors, never changes the exit code
@@ -107,6 +108,7 @@ All keys are optional; invalid values are ignored.
 | `BUGLOL_PROTOCOL=half` | Force half-block rendering (skip native image protocols) |
 | `BUGLOL_PROTOCOL=iterm` | Force the iTerm2 inline-image protocol |
 | `BUGLOL_PROTOCOL=kitty` | Force the kitty graphics protocol |
+| `BUGLOL_PROTOCOL=xterm` | Force the xterm.js image protocol (Cursor / VS Code with images enabled) |
 
 **BugLOL** is also automatically silent when stdout is not a TTY (pipes, files, test runners).
 
@@ -116,7 +118,8 @@ All keys are optional; invalid values are ignored.
 
 - **iTerm2 / WezTerm** → the original animated GIF is sent via the iTerm2 inline-image protocol (OSC 1337) at full resolution.
 - **kitty / Ghostty** → every GIF frame is encoded to PNG in memory and sent with the kitty graphics protocol, with per-frame delays, finite looping, and transparency.
-- **Everything else** (VS Code terminal, macOS Terminal.app, Windows Terminal, tmux/screen, pipes) → the GIF is decoded with [`gifuct-js`](https://www.npmjs.com/package/gifuct-js), area-downsampled, lightly sharpened, and drawn as half-block (`▀`) ANSI frames using as much of the terminal as possible. Colors are detected automatically: 24-bit truecolor where supported, otherwise a nearest-match xterm-256 palette.
+- **Cursor / VS Code** (when `terminal.integrated.enableImages` is `true` and GPU acceleration is on) → each frame is sent to the xterm.js image addon sized to your terminal, replacing the previous frame in place for animation. BugLOL reads the editor settings to detect this automatically; set `BUGLOL_PROTOCOL=xterm` if you use a custom profile or workspace setting it can't see.
+- **Everything else** (plain VS Code/Cursor with images off, macOS Terminal.app, Windows Terminal, tmux/screen, pipes) → the GIF is decoded with [`gifuct-js`](https://www.npmjs.com/package/gifuct-js), area-downsampled, lightly sharpened, and drawn as half-block (`▀`) ANSI frames using as much of the terminal as possible. Colors are detected automatically: 24-bit truecolor where supported, otherwise a nearest-match xterm-256 palette.
 
 Each reaction starts with a colored status line (`● SUCCESS` green, `● ERROR` red, `● PORT BUSY` amber), and the caption below matches that color. Animation is capped at 2 seconds, the cursor is hidden only while playing and always restored, and the final frame stays on screen with the caption underneath.
 
@@ -154,7 +157,7 @@ src/index.js      react(kind) orchestration + captions
 src/auto.js       import-side-effect process hooks
 src/detect.js     pure outcome classifier
 src/render.js     GIF decoding + half-block ANSI animation
-src/native.js     iTerm2 / kitty inline-image protocols + PNG encoder
+src/native.js     iTerm2 / kitty / xterm.js inline-image protocols + PNG encoder
 src/config.js     config loading + silence checks
 assets/           bundled GIFs (shipped)
 docs/             preview + logo (not shipped)
@@ -167,7 +170,8 @@ fixtures/, test/  test helpers and suites
 - Node.js 18 or newer
 - A terminal:
   - **Real inline GIFs:** iTerm2, WezTerm, kitty, Ghostty (not inside tmux/screen)
-  - **Half-block fallback (any 256-color terminal):** VS Code terminal, macOS Terminal.app, Windows Terminal, and most others
+  - **Crisp inline frames:** Cursor / VS Code with `"terminal.integrated.enableImages": true` and GPU acceleration enabled
+  - **Half-block fallback (any 256-color terminal):** VS Code/Cursor with images off, macOS Terminal.app, Windows Terminal, and most others
 
 ## License
 

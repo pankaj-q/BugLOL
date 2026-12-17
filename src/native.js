@@ -5,11 +5,105 @@
 //
 // Everything here is pure string/byte building: no extra dependencies.
 
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 
 const OSC = "\x1b]";
 const ST = "\x1b\\";
 const APC = "\x1b_G";
+
+/** Minimal JSONC parser for VS Code / Cursor settings.json files. */
+function parseJsonc(text) {
+  let out = "";
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    const next = text[i + 1];
+    if (inString) {
+      out += c;
+      if (c === "\\") {
+        out += next ?? "";
+        i++;
+      } else if (c === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (c === '"') {
+      inString = true;
+      out += c;
+    } else if (c === "/" && next === "/") {
+      while (i < text.length && text[i] !== "\n") i++;
+      out += "\n";
+    } else if (c === "/" && next === "*") {
+      i += 2;
+      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++;
+      i += 1;
+    } else {
+      out += c;
+    }
+  }
+  try {
+    return JSON.parse(out.replace(/,\s*([}\]])/g, "$1"));
+  } catch {
+    return null;
+  }
+}
+
+function readJsonc(file) {
+  try {
+    return parseJsonc(readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function appSettingsFiles(env) {
+  const home = homedir();
+  const apps = ["Cursor", "Code", "Windsurf"];
+  if (process.platform === "darwin") {
+    return apps.map((app) => join(home, "Library", "Application Support", app, "User", "settings.json"));
+  }
+  if (process.platform === "win32") {
+    const appData = env.APPDATA || join(home, "AppData", "Roaming");
+    return apps.map((app) => join(appData, app, "User", "settings.json"));
+  }
+  return apps.map((app) => join(home, ".config", app, "User", "settings.json"));
+}
+
+/**
+ * True when the VS Code / Cursor terminal has image support enabled
+ * (`terminal.integrated.enableImages: true`, GPU acceleration not off).
+ * Reads the editor's settings files; never throws.
+ *
+ * @param {NodeJS.ProcessEnv} [env]
+ * @param {string} [cwd]
+ * @returns {boolean}
+ */
+export function vscodeImagesEnabled(env = process.env, cwd = process.cwd()) {
+  let enabled = false;
+  let gpuOff = false;
+
+  for (const file of appSettingsFiles(env)) {
+    const data = readJsonc(file);
+    if (!data) continue;
+    if (data["terminal.integrated.enableImages"] === true) enabled = true;
+    if (data["terminal.integrated.gpuAcceleration"] === "off") gpuOff = true;
+  }
+  for (const file of [join(cwd, ".vscode", "settings.json"), join(cwd, ".cursor", "settings.json")]) {
+    const data = readJsonc(file);
+    if (!data) continue;
+    if (typeof data["terminal.integrated.enableImages"] === "boolean") {
+      enabled = data["terminal.integrated.enableImages"];
+    }
+    if (typeof data["terminal.integrated.gpuAcceleration"] === "string") {
+      gpuOff = data["terminal.integrated.gpuAcceleration"] === "off";
+    }
+  }
+  return enabled && !gpuOff;
+}
 
 /**
  * Pick the best inline-image protocol for the current terminal, or null when
@@ -25,6 +119,7 @@ export function detectImageProtocol(env = process.env) {
   if (["half", "halfblock", "none", "off", "0"].includes(forced)) return null;
   if (["iterm", "iterm2"].includes(forced)) return "iterm";
   if (["kitty", "ghostty"].includes(forced)) return "kitty";
+  if (["xterm", "vscode", "cursor"].includes(forced)) return "xterm";
 
   // Inside tmux/screen, raw graphics escapes need passthrough wrapping; fall
   // back to half-blocks rather than print broken sequences.
@@ -32,6 +127,12 @@ export function detectImageProtocol(env = process.env) {
 
   const term = String(env.TERM ?? "").toLowerCase();
   const program = String(env.TERM_PROGRAM ?? "").toLowerCase();
+
+  // VS Code / Cursor terminals support inline images only when explicitly
+  // enabled in settings; otherwise stick to half-blocks.
+  if (program === "vscode") {
+    return vscodeImagesEnabled(env) ? "xterm" : null;
+  }
 
   if (
     env.KITTY_WINDOW_ID ||
@@ -245,4 +346,33 @@ export function kittyStaticSequence(rgba, width, height, options) {
     kittyTransmit(`a=T,f=100,i=${id},q=2,s=${width},v=${height}`, png) +
     newlineAfterImage(options.rows)
   );
+}
+
+/**
+ * One frame for the xterm.js image addon used by VS Code / Cursor
+ * (`terminal.integrated.enableImages`). Uses kitty transmit-display with
+ * explicit cell size and `C=1` (keep cursor in place so frames replace each
+ * other at the same cell).
+ *
+ * @param {Uint8ClampedArray} rgba
+ * @param {number} width
+ * @param {number} height
+ * @param {number} cols
+ * @param {number} rows
+ * @param {number} id
+ * @returns {string}
+ */
+export function xtermFrameSequence(rgba, width, height, cols, rows, id) {
+  const png = encodePng(rgba, width, height).toString("base64");
+  return kittyTransmit(`a=T,f=100,i=${id},q=2,c=${cols},r=${rows},C=1`, png);
+}
+
+/** A fresh image id for xterm frame replacement. */
+export function xtermImageId() {
+  return kittyId();
+}
+
+/** Move the cursor below an inline image of `rows` terminal lines. */
+export function cursorBelow(rows) {
+  return newlineAfterImage(rows);
 }

@@ -6,11 +6,14 @@ import { readFileSync } from "node:fs";
 import { parseGIF, decompressFrames } from "gifuct-js";
 
 import {
+  cursorBelow,
   detectImageProtocol,
   itermSequence,
   kittyAnimatedSequence,
   kittyStaticSequence,
   nativeBox,
+  xtermFrameSequence,
+  xtermImageId,
 } from "./native.js";
 
 export const MAX_COLS = 90;
@@ -465,6 +468,29 @@ export async function renderGif(gifPath, options = {}) {
       return;
     }
 
+    if (protocol === "xterm") {
+      const box = nativeBox(gif.width, gif.height, stream, {
+        maxCols: options.maxCols,
+        maxRows: options.maxRows ?? options.maxLines,
+      });
+      const sleep = options.sleep ?? defaultSleep;
+      const id = xtermImageId();
+      const loopDuration = Math.max(
+        1,
+        gif.frames.reduce((sum, frame) => sum + frame.delay, 0),
+      );
+      const cap = Math.min(MAX_DURATION_MS * 2, Math.max(0, options.maxDurationMs ?? MAX_DURATION_MS));
+      const loops = Math.min(50, Math.max(1, Math.floor(cap / loopDuration)));
+      for (let loop = 0; loop < loops; loop++) {
+        for (const frame of gif.frames) {
+          stream.write(xtermFrameSequence(frame.rgba, gif.width, gif.height, box.cols, box.rows, id));
+          await sleep(frame.delay);
+        }
+      }
+      stream.write(cursorBelow(box.rows));
+      return;
+    }
+
     const size = displaySize(gif, stream, options);
     const truecolor = detectColorMode(env) === "truecolor";
     const frameLines = gif.frames.map((frame) => {
@@ -521,6 +547,17 @@ export function renderGifStatic(gifPath, options = {}) {
         maxRows: options.maxRows ?? options.maxLines,
       });
       return kittyStaticSequence(gif.frames[0].rgba, gif.width, gif.height, { rows: box.rows });
+    }
+
+    if (protocol === "xterm") {
+      const box = nativeBox(gif.width, gif.height, stream, {
+        maxCols: options.maxCols,
+        maxRows: options.maxRows ?? options.maxLines,
+      });
+      return (
+        xtermFrameSequence(gif.frames[0].rgba, gif.width, gif.height, box.cols, box.rows, xtermImageId()) +
+        cursorBelow(box.rows)
+      );
     }
 
     const size = displaySize(gif, stream, options);

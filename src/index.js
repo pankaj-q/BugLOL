@@ -21,7 +21,7 @@ export const ASSETS = Object.freeze({
 export const MESSAGES = Object.freeze({
   success: "🎉 Congratulations, your code is running!",
   error: "🐛 Mein bug hoon re!",
-  port: "🚧 Port is busy. Try a different port.",
+  port: "🚧 Port is busy. jaise wo busy rhti he - chal doosra try krle.",
 });
 
 const RESET = "\x1b[0m";

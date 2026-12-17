@@ -1,6 +1,6 @@
 {
   "name": "@pankaj-q/buglol",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Show a funny cat GIF in your terminal when your code runs, crashes, or a port is busy.",
   "license": "MIT",
   "author": "Pankaj",
