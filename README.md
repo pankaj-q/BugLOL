@@ -24,9 +24,9 @@
 
 | Outcome | Reaction |
 | --- | --- |
-| Code ran successfully | 🎉 *Congratulations, your code is running!* |
-| Code crashed | 🐛 *Mein bug hoon re!* |
-| Port already in use | 🚧 *Port is busy. Try a different port.* |
+| Code ran successfully | 🎉 *Congratulations, App Pro coder bn gye he* |
+| Code crashed | 🐛 *well well well , Me hu bug !* |
+| Port already in use | 🚧 *Port is busy. jaise wo busy rhti he - chal doosra try krle.* |
 
 ## Features
 

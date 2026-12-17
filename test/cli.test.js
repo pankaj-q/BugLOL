@@ -89,7 +89,7 @@ test("PTY: wrapper reacts on success / crash / port busy", async (t) => {
 
   const crash = runInPty([NODE, BIN, NODE, `${FIXTURES}crash.js`]);
   assert.equal(crash.status, 1);
-  assert.match(crash.stdout, /Mein bug hoon re/);
+  assert.match(crash.stdout, /Me hu bug/);
 
   const server = createServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -124,7 +124,7 @@ test("PTY: wrapper still reacts error when a running process fails", (t) => {
   );
   assert.equal(slowFail.status, 1, slowFail.stderr);
   assert.match(slowFail.stdout, /Congratulat/);
-  assert.match(slowFail.stdout, /Mein bug hoon re/);
+  assert.match(slowFail.stdout, /Me hu bug/);
 });
 
 test("PTY: auto-import reacts success while a long-running process is still alive", (t) => {
@@ -148,7 +148,7 @@ test("PTY: auto-import reacts on success and crash without changing exit codes",
 
   const crash = runInPty([NODE, `${FIXTURES}crash_auto.js`]);
   assert.equal(crash.status, 1);
-  assert.match(crash.stdout, /Mein bug hoon re/);
+  assert.match(crash.stdout, /Me hu bug/);
   assert.match(crash.stdout, /fixture-auto-boom/);
 });
 
