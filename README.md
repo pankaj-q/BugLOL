@@ -7,6 +7,7 @@
 **Instant terminal feedback for your code — a GIF when it runs, a GIF when it breaks, a GIF when the port is taken.**
 
 [![npm version](https://img.shields.io/npm/v/@pankaj-q/buglol.svg)](https://www.npmjs.com/package/@pankaj-q/buglol)
+[![CI](https://github.com/pankaj-q/npmExtension/actions/workflows/ci.yml/badge.svg)](https://github.com/pankaj-q/npmExtension/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D18-339933.svg)](https://nodejs.org)
 [![dependencies](https://img.shields.io/badge/runtime%20deps-1-important.svg)](package.json)
@@ -35,7 +36,8 @@
 - **Works everywhere** — truecolor half-block rendering in any modern terminal, with real transparency
 - **Respectful by default** — silent in CI, with `NO_COLOR`, on non-TTY output, or when disabled
 - **Safe by design** — never crashes your app, never hides errors, never changes the exit code
-- **Tiny** — ~95 KB packed, 1 pure-JS runtime dependency, no native modules
+- **Tiny** — ~72 KB packed, 1 pure-JS runtime dependency, no native modules
+- **Typed** — ships TypeScript declarations out of the box
 
 ## Install
 
