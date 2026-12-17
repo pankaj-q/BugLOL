@@ -33,6 +33,7 @@
 - **Zero configuration** — works the moment you run it
 - **Two ways to use** — wrap any command, or add a single import
 - **Smart detection** — success, crash, and `EADDRINUSE` port conflicts
+- **Dev-server friendly** — if a process is still running after 2 seconds (server, watcher), it shows the success reaction once instead of waiting for an exit that never comes
 - **Real GIFs in modern terminals** — native inline-image protocols for iTerm2, WezTerm, kitty, and Ghostty (full resolution, original animation)
 - **Crisp images in Cursor / VS Code** — enable `terminal.integrated.enableImages` and BugLOL automatically renders the full-resolution cat there too (animated frame-by-frame)
 - **Works everywhere else** — automatic half-block (`▀`) fallback (VS Code terminal, macOS Terminal.app, Windows Terminal, etc.) with truecolor → 256-color fallback, edge sharpening, real transparency, color-coded status headers (green success, red error, amber port busy), and full-terminal-height scaling
@@ -69,6 +70,11 @@ The wrapper forwards stdin/stdout, passes stderr through untouched, preserves th
 exact exit code, and forwards `SIGINT`/`SIGTERM`. It can also detect a busy port
 because it sees the child's stderr.
 
+Commands that finish react on exit. Long-running commands (dev servers,
+watchers) never exit on success, so if the process is still alive after 2
+seconds BugLOL shows the success reaction once — if it later crashes, the error
+reaction still plays. Tune this with `BUGLOL_RUNNING_AFTER_MS`.
+
 ### 2. Auto-import
 
 Prefer no wrapper? Add one line at the top of your entry file:
@@ -78,6 +84,7 @@ import "@pankaj-q/buglol/auto";
 ```
 
 - Successful exit → animated reaction (in `beforeExit`)
+- Still running after 2 seconds → success reaction once (for servers/watchers)
 - Uncaught exception → static reaction drawn synchronously before the stack trace
 - Exit code and behavior are never altered
 
@@ -109,6 +116,8 @@ All keys are optional; invalid values are ignored.
 | `BUGLOL_PROTOCOL=iterm` | Force the iTerm2 inline-image protocol |
 | `BUGLOL_PROTOCOL=kitty` | Force the kitty graphics protocol |
 | `BUGLOL_PROTOCOL=xterm` | Force the xterm.js image protocol (Cursor / VS Code with images enabled) |
+| `BUGLOL_RUNNING_AFTER_MS=0` | Disable the early success reaction for long-running processes |
+| `BUGLOL_RUNNING_AFTER_MS=5000` | Change how long a process must stay alive before success is shown (default `2000`) |
 
 **BugLOL** is also automatically silent when stdout is not a TTY (pipes, files, test runners).
 
@@ -131,7 +140,7 @@ The package ships three small optimized GIFs in `assets/`:
 
 | File | Shown when |
 | --- | --- |
-| `assets/success.gif` | Command exits with code `0` |
+| `assets/success.gif` | Command exits with code `0`, or keeps running past the grace period |
 | `assets/error.gif` | Command exits non-zero or throws |
 | `assets/port.gif` | `EADDRINUSE` / "address already in use" |
 

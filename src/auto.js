@@ -6,7 +6,7 @@
 
 import { writeSync } from "node:fs";
 
-import { isEnabledFor, isSilent, loadConfig } from "./config.js";
+import { isEnabledFor, isSilent, loadConfig, runningAfterMs } from "./config.js";
 import { assetPath, captionText, headerText, react } from "./index.js";
 import { renderGifStatic } from "./render.js";
 
@@ -18,7 +18,19 @@ if (!globalThis[REGISTERED]) {
 }
 
 function installHooks() {
-  let reacted = false;
+  let shownSuccess = false;
+  let shownError = false;
+
+  const claim = (kind) => {
+    if (kind === "success") {
+      if (shownSuccess) return false;
+      shownSuccess = true;
+    } else {
+      if (shownError) return false;
+      shownError = true;
+    }
+    return true;
+  };
 
   const allowed = (kind) => {
     try {
@@ -29,8 +41,7 @@ function installHooks() {
   };
 
   const reactSync = (kind) => {
-    if (reacted) return;
-    reacted = true;
+    if (!claim(kind)) return;
     try {
       if (!allowed(kind)) return;
       const frame = renderGifStatic(assetPath(kind));
@@ -41,8 +52,7 @@ function installHooks() {
   };
 
   const reactAsync = async (kind) => {
-    if (reacted) return;
-    reacted = true;
+    if (!claim(kind)) return;
     try {
       if (!allowed(kind)) return;
       await react(kind);
@@ -50,6 +60,17 @@ function installHooks() {
       // ignore
     }
   };
+
+  // Long-running processes (dev servers, watchers) never reach beforeExit on
+  // success; treat them as running after a short grace period. Timer is
+  // unref'd so it never keeps a short-lived process alive.
+  const graceMs = runningAfterMs(process.env);
+  if (graceMs > 0) {
+    const runningTimer = setTimeout(() => {
+      void reactAsync("success");
+    }, graceMs);
+    runningTimer.unref?.();
+  }
 
   process.on("uncaughtExceptionMonitor", () => reactSync("error"));
   process.on("beforeExit", (code) => {

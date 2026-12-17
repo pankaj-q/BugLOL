@@ -10,6 +10,7 @@ import { constants } from "node:os";
 import { fileURLToPath } from "node:url";
 
 import { classify } from "../src/detect.js";
+import { runningAfterMs } from "../src/config.js";
 import { react } from "../src/index.js";
 
 const MAX_STDERR_TAIL = 16 * 1024;
@@ -107,6 +108,23 @@ async function main() {
     });
   }
 
+  // Dev servers and watchers never exit on success. If the child is still
+  // alive after a short grace period, react once as success ("code is
+  // running"); the timer is unref'd so it never delays a normal exit.
+  let runningSuccessShown = false;
+  let runningReaction = null;
+  const graceMs = runningAfterMs(process.env);
+  const runningTimer =
+    graceMs > 0
+      ? setTimeout(() => {
+          if (child.exitCode === null && child.signalCode === null) {
+            runningSuccessShown = true;
+            runningReaction = react("success").catch(() => {});
+          }
+        }, graceMs)
+      : null;
+  runningTimer?.unref?.();
+
   const { code, signal } = await new Promise((resolve) => {
     let settled = false;
     const finish = (result) => {
@@ -123,6 +141,7 @@ async function main() {
 
   process.removeListener("SIGINT", onSigint);
   process.removeListener("SIGTERM", onSigterm);
+  if (runningTimer) clearTimeout(runningTimer);
 
   if (spawnError) {
     process.stderr.write(`buglol: ${spawnError.message}\n`);
@@ -137,7 +156,12 @@ async function main() {
   }
 
   const kind = classify({ code, signal, stderr: stderrTail, error: spawnError });
-  if (kind) await react(kind);
+  if (kind === "success" && runningSuccessShown) {
+    await runningReaction;
+  } else if (kind) {
+    await runningReaction;
+    await react(kind);
+  }
 }
 
 try {

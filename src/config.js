@@ -7,6 +7,24 @@ import { join } from "node:path";
 
 const CONFIG_FILE = ".buglolrc.json";
 const BOOLEAN_KEYS = ["enabled", "success", "error", "port"];
+const DEFAULT_RUNNING_AFTER_MS = 2000;
+
+/**
+ * How long a still-running process waits before being treated as a successful
+ * long-running process (e.g. a dev server). `0` disables the early reaction.
+ *
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {number}
+ */
+export function runningAfterMs(env = process.env) {
+  const raw = env.BUGLOL_RUNNING_AFTER_MS;
+  if (raw === undefined || raw === "") return DEFAULT_RUNNING_AFTER_MS;
+  const text = String(raw).trim().toLowerCase();
+  if (["0", "off", "false", "no", "none"].includes(text)) return 0;
+  const value = Number(text);
+  if (!Number.isFinite(value) || value <= 0) return DEFAULT_RUNNING_AFTER_MS;
+  return Math.floor(value);
+}
 
 /** @type {Config} */
 export const DEFAULT_CONFIG = Object.freeze({

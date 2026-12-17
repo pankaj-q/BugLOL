@@ -21,10 +21,10 @@ function runGifrun(args, options = {}) {
 }
 
 /** Run a command inside a pseudo-terminal so stdout isTTY is true. Output is merged. */
-function runInPty(args) {
+function runInPty(args, env = {}) {
   return spawnSync("python3", [PTY_RUNNER, ...args], {
     encoding: "utf8",
-    env: cleanEnv,
+    env: { ...cleanEnv, ...env },
     timeout: 20000,
   });
 }
@@ -101,6 +101,41 @@ test("PTY: wrapper reacts on success / crash / port busy", async (t) => {
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test("PTY: wrapper reacts success while a long-running process is still alive", (t) => {
+  if (!usesPty) return t.skip("pseudo-terminal test needs a Unix pty");
+
+  const slow = runInPty(
+    [NODE, BIN, NODE, "-e", "setTimeout(() => {}, 300)"],
+    { BUGLOL_RUNNING_AFTER_MS: "80" },
+  );
+  assert.equal(slow.status, 0, slow.stderr);
+  assert.match(slow.stdout, /Congratulat/);
+  assert.equal((slow.stdout.match(/Congratulations/g) ?? []).length, 1);
+});
+
+test("PTY: wrapper still reacts error when a running process fails", (t) => {
+  if (!usesPty) return t.skip("pseudo-terminal test needs a Unix pty");
+
+  const slowFail = runInPty(
+    [NODE, BIN, NODE, "-e", "setTimeout(() => { process.exit(1); }, 300)"],
+    { BUGLOL_RUNNING_AFTER_MS: "80" },
+  );
+  assert.equal(slowFail.status, 1, slowFail.stderr);
+  assert.match(slowFail.stdout, /Congratulat/);
+  assert.match(slowFail.stdout, /Mein bug hoon re/);
+});
+
+test("PTY: auto-import reacts success while a long-running process is still alive", (t) => {
+  if (!usesPty) return t.skip("pseudo-terminal test needs a Unix pty");
+
+  const slow = runInPty([NODE, `${FIXTURES}slow_auto.js`], {
+    BUGLOL_RUNNING_AFTER_MS: "80",
+  });
+  assert.equal(slow.status, 0, slow.stderr);
+  assert.match(slow.stdout, /Congratulat/);
+  assert.equal((slow.stdout.match(/Congratulations/g) ?? []).length, 1);
 });
 
 test("PTY: auto-import reacts on success and crash without changing exit codes", (t) => {
