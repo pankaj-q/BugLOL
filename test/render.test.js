@@ -174,20 +174,25 @@ test("playFrames restores cursor even if writing fails mid-way", async () => {
 
 test("renderGif skips non-TTY streams", async () => {
   const stream = memoryStream({ isTTY: false });
-  await renderGif(new URL("../assets/success.gif", import.meta.url).pathname, { stream });
+  await renderGif(new URL("../assets/success.gif", import.meta.url).pathname, {
+    stream,
+    env: { BUGLOL_PROTOCOL: "half" },
+  });
   assert.equal(stream.chunks.length, 0);
 });
 
 test("renderGif never throws on missing files", async () => {
   const stream = memoryStream();
-  await assert.doesNotReject(() => renderGif("/no/such/file.gif", { stream }));
+  await assert.doesNotReject(() =>
+    renderGif("/no/such/file.gif", { stream, env: { BUGLOL_PROTOCOL: "half" } }),
+  );
   assert.equal(stream.chunks.length, 0);
 });
 
 test("renderGif uses more terminal rows when available (larger GIF)", async () => {
   const small = memoryStream({ rows: 24, columns: 80 });
   const tall = memoryStream({ rows: 50, columns: 100 });
-  const options = { maxDurationMs: 10, sleep: async () => {} };
+  const options = { maxDurationMs: 10, sleep: async () => {}, env: { BUGLOL_PROTOCOL: "half" } };
   await renderGif(new URL("../assets/success.gif", import.meta.url).pathname, { ...options, stream: small });
   await renderGif(new URL("../assets/success.gif", import.meta.url).pathname, { ...options, stream: tall });
   const heightOf = (stream) => stream.chunks.join("").split("\x1b[K\n").length;
@@ -203,6 +208,7 @@ test("renderGif draws frames to a TTY stream", async () => {
     stream,
     maxDurationMs: 10,
     sleep: async () => {},
+    env: { BUGLOL_PROTOCOL: "half" },
   });
   const output = stream.chunks.join("");
   assert.ok(output.includes("\x1b[?25l"));
