@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/pankaj-q/npmExtension/main/docs/logo.gif" width="120" alt="gifrun" />
+<img src="https://raw.githubusercontent.com/pankaj-q/npmExtension/main/docs/logo.gif" width="120" alt="Errky" />
 
-# gifrun
+# Errky
 
 **Instant terminal feedback for your code — a GIF when it runs, a GIF when it breaks, a GIF when the port is taken.**
 
-[![npm version](https://img.shields.io/npm/v/gifrun.svg)](https://www.npmjs.com/package/gifrun)
+[![npm version](https://img.shields.io/npm/v/errky.svg)](https://www.npmjs.com/package/errky)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D18-339933.svg)](https://nodejs.org)
 [![dependencies](https://img.shields.io/badge/runtime%20deps-1-important.svg)](package.json)
@@ -18,7 +18,7 @@
 ## Preview
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/pankaj-q/npmExtension/main/docs/preview.png" width="640" alt="gifrun preview" />
+  <img src="https://raw.githubusercontent.com/pankaj-q/npmExtension/main/docs/preview.png" width="640" alt="Errky preview" />
 </p>
 
 | Outcome | Reaction |
@@ -40,13 +40,13 @@
 ## Install
 
 ```bash
-npm install --save-dev gifrun
+npm install --save-dev errky
 ```
 
 Or run it ad hoc with `npx`:
 
 ```bash
-npx gifrun node app.js
+npx errky node app.js
 ```
 
 ## Usage
@@ -56,9 +56,9 @@ npx gifrun node app.js
 Prefix any command. Everything runs normally — GIFs react when it finishes.
 
 ```bash
-npx gifrun node server.js
-npx gifrun npm run dev
-npx gifrun npm test
+npx errky node server.js
+npx errky npm run dev
+npx errky npm test
 ```
 
 The wrapper forwards stdin/stdout, passes stderr through untouched, preserves the
@@ -70,7 +70,7 @@ because it sees the child's stderr.
 Prefer no wrapper? Add one line at the top of your entry file:
 
 ```js
-import "gifrun/auto";
+import "errky/auto";
 ```
 
 - Successful exit → animated reaction (in `beforeExit`)
@@ -81,7 +81,7 @@ import "gifrun/auto";
 
 ## Configuration
 
-Create an optional `.gifrunrc.json` in your project root:
+Create an optional `.errkyrc.json` in your project root:
 
 ```json
 {
@@ -99,15 +99,15 @@ All keys are optional; invalid values are ignored.
 
 | Variable | Effect |
 | --- | --- |
-| `GIFRUN_DISABLED=1` | Disable all reactions |
+| `ERRKY_DISABLED=1` | Disable all reactions |
 | `NO_COLOR=1` | Disable all reactions |
 | `CI=true` | Disable all reactions |
 
-`gifrun` is also automatically silent when stdout is not a TTY (pipes, files, test runners).
+**Errky** is also automatically silent when stdout is not a TTY (pipes, files, test runners).
 
 ## How it works
 
-`gifrun` decodes the bundled GIFs with [`gifuct-js`](https://www.npmjs.com/package/gifuct-js) and renders them as half-block (`▀`) ANSI frames, using a pixel of the image per terminal cell. Transparent pixels stay transparent, animation is capped at 2 seconds, the cursor is hidden only while playing and always restored, and the final frame stays on screen with the caption underneath.
+**Errky** decodes the bundled GIFs with [`gifuct-js`](https://www.npmjs.com/package/gifuct-js) and renders them as half-block (`▀`) ANSI frames, using a pixel of the image per terminal cell. Transparent pixels stay transparent, animation is capped at 2 seconds, the cursor is hidden only while playing and always restored, and the final frame stays on screen with the caption underneath.
 
 No images are downloaded, no telemetry is collected, and nothing is written outside your terminal.
 
@@ -138,7 +138,7 @@ python3 scripts/gen_assets.py   # regenerate assets from scripts/sources/ (macOS
 Project layout:
 
 ```
-bin/gifrun.js     CLI wrapper
+bin/errky.js     CLI wrapper
 src/index.js      react(kind) orchestration + captions
 src/auto.js       import-side-effect process hooks
 src/detect.js     pure outcome classifier

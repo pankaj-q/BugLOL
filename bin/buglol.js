@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// CLI wrapper: `gifrun <command> [args...]`
+// CLI wrapper: `errky <command> [args...]`
 // Spawns the command with inherited stdio (stderr piped only to sniff
 // EADDRINUSE), propagates the exit code, then reacts to the outcome.
 
@@ -17,13 +17,13 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 
 function usage() {
   return [
-    "Usage: gifrun <command> [args...]",
+    "Usage: errky <command> [args...]",
     "",
     "Examples:",
-    "  gifrun node app.js",
-    "  gifrun npm run dev",
+    "  errky node app.js",
+    "  errky npm run dev",
     "",
-    "Silent in CI, NO_COLOR, non-TTY, or with GIFRUN_DISABLED=1.",
+    "Silent in CI, NO_COLOR, non-TTY, or with ERRKY_DISABLED=1.",
   ].join("\n");
 }
 
@@ -75,7 +75,7 @@ async function main() {
   }
 
   if (!child) {
-    process.stderr.write(`gifrun: ${spawnError?.message ?? "failed to spawn command"}\n`);
+    process.stderr.write(`errky: ${spawnError?.message ?? "failed to spawn command"}\n`);
     process.exitCode = spawnError?.code === "ENOENT" ? 127 : 1;
     await react("error");
     return;
@@ -122,7 +122,7 @@ async function main() {
   process.removeListener("SIGTERM", onSigterm);
 
   if (spawnError) {
-    process.stderr.write(`gifrun: ${spawnError.message}\n`);
+    process.stderr.write(`errky: ${spawnError.message}\n`);
   }
 
   if (code !== null && code !== undefined) {
@@ -142,7 +142,7 @@ try {
 } catch (error) {
   // Wrapper must never crash: report minimally and exit non-zero.
   try {
-    process.stderr.write(`gifrun: ${error?.message ?? error}\n`);
+    process.stderr.write(`errky: ${error?.message ?? error}\n`);
   } catch {
     // ignore
   }

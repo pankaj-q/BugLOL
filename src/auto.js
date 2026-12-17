@@ -1,4 +1,4 @@
-// Side-effect entry: `import "gifrun/auto"`.
+// Side-effect entry: `import "errky/auto"`.
 // Non-invasive hooks: never swallows errors, never changes the exit code.
 // - success: plays the animation in `beforeExit` (exit code 0)
 // - errors: draws a static frame synchronously in `uncaughtExceptionMonitor`
@@ -10,7 +10,7 @@ import { isEnabledFor, isSilent, loadConfig } from "./config.js";
 import { MESSAGES, assetPath, react } from "./index.js";
 import { renderGifStatic } from "./render.js";
 
-const REGISTERED = Symbol.for("gifrun.auto.registered");
+const REGISTERED = Symbol.for("errky.auto.registered");
 
 if (!globalThis[REGISTERED]) {
   globalThis[REGISTERED] = true;

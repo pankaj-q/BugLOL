@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate gifrun's cat GIF assets from scripts/sources/.
+"""Generate errky's cat GIF assets from scripts/sources/.
 
 Pipeline per asset:
   1. load source frame(s) (jpg or animated gif)
@@ -211,7 +211,7 @@ def make_preview(frames_by_name: dict[str, list[Image.Image]], out_path: Path) -
 
 def main() -> None:
     ASSETS.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="gifrun_assets_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="errky_assets_") as tmp:
         work = Path(tmp)
         helper = build_helper(work)
         frames_by_name: dict[str, list[Image.Image]] = {}

@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 
-const BIN = fileURLToPath(new URL("../bin/gifrun.js", import.meta.url));
+const BIN = fileURLToPath(new URL("../bin/errky.js", import.meta.url));
 const FIXTURES = fileURLToPath(new URL("../fixtures/", import.meta.url));
 const PTY_RUNNER = fileURLToPath(new URL("./pty_runner.py", import.meta.url));
 const NODE = process.execPath;
@@ -12,7 +12,7 @@ const cleanEnv = {
   ...process.env,
   CI: "",
   NO_COLOR: "",
-  GIFRUN_DISABLED: "0",
+  ERRKY_DISABLED: "0",
 };
 
 function runGifrun(args, options = {}) {
@@ -33,13 +33,13 @@ const usesPty = process.platform !== "win32";
 test("no args prints usage and exits 1", () => {
   const res = runGifrun([]);
   assert.equal(res.status, 1);
-  assert.match(res.stderr, /Usage: gifrun/);
+  assert.match(res.stderr, /Usage: errky/);
 });
 
 test("--help exits 0, --version prints a version", () => {
   const help = runGifrun(["--help"]);
   assert.equal(help.status, 0);
-  assert.match(help.stdout, /Usage: gifrun/);
+  assert.match(help.stdout, /Usage: errky/);
 
   const ver = runGifrun(["--version"]);
   assert.equal(ver.status, 0);
@@ -63,7 +63,7 @@ test("passes through stderr and non-zero exit code on crash", () => {
 test("unknown command exits 127 with an error message", () => {
   const res = runGifrun(["definitely-not-a-real-command-xyz"], { env: cleanEnv });
   assert.equal(res.status, 127);
-  assert.match(res.stderr, /gifrun: /);
+  assert.match(res.stderr, /errky: /);
 });
 
 test("port already in use is detected and exit code preserved", async () => {

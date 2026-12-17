@@ -44,7 +44,7 @@ test("react is silent in CI, NO_COLOR, disabled config, and non-TTY", async () =
   const cases = [
     { env: { CI: "true" } },
     { env: { NO_COLOR: "1" } },
-    { env: { GIFRUN_DISABLED: "1" } },
+    { env: { ERRKY_DISABLED: "1" } },
     { stream: memoryStream({ isTTY: false }) },
     { config: { ...DEFAULT_CONFIG, enabled: false } },
     { config: { ...DEFAULT_CONFIG, success: false }, kind: "success" },

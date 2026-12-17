@@ -16,13 +16,13 @@ const tty = { isTTY: true };
 const pipe = { isTTY: false };
 
 function tempDirWithConfig(contents) {
-  const dir = mkdtempSync(join(tmpdir(), "gifrun-config-"));
-  writeFileSync(join(dir, ".gifrunrc.json"), contents);
+  const dir = mkdtempSync(join(tmpdir(), "errky-config-"));
+  writeFileSync(join(dir, ".errkyrc.json"), contents);
   return dir;
 }
 
 test("missing config file falls back to defaults", () => {
-  const dir = mkdtempSync(join(tmpdir(), "gifrun-config-"));
+  const dir = mkdtempSync(join(tmpdir(), "errky-config-"));
   assert.deepEqual(loadConfig(dir), DEFAULT_CONFIG);
 });
 
@@ -57,15 +57,15 @@ test("isEnabledFor respects master switch and per-kind flag", () => {
   assert.equal(isEnabledFor({ ...DEFAULT_CONFIG, port: false }, "error"), true);
 });
 
-test("isSilent suppresses in CI, NO_COLOR, GIFRUN_DISABLED, non-TTY", () => {
+test("isSilent suppresses in CI, NO_COLOR, ERRKY_DISABLED, non-TTY", () => {
   assert.equal(isSilent({}, tty), false);
   assert.equal(isSilent({ CI: "true" }, tty), true);
   assert.equal(isSilent({ CI: "1" }, tty), true);
   assert.equal(isSilent({ CI: "false" }, tty), false);
   assert.equal(isSilent({ NO_COLOR: "1" }, tty), true);
   assert.equal(isSilent({ NO_COLOR: "" }, tty), false);
-  assert.equal(isSilent({ GIFRUN_DISABLED: "1" }, tty), true);
-  assert.equal(isSilent({ GIFRUN_DISABLED: "0" }, tty), false);
+  assert.equal(isSilent({ ERRKY_DISABLED: "1" }, tty), true);
+  assert.equal(isSilent({ ERRKY_DISABLED: "0" }, tty), false);
   assert.equal(isSilent({}, pipe), true);
   assert.equal(isSilent({}, undefined), true);
 });
