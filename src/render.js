@@ -5,6 +5,14 @@
 import { readFileSync } from "node:fs";
 import { parseGIF, decompressFrames } from "gifuct-js";
 
+import {
+  detectImageProtocol,
+  itermSequence,
+  kittyAnimatedSequence,
+  kittyStaticSequence,
+  nativeBox,
+} from "./native.js";
+
 export const MAX_COLS = 72;
 export const MAX_LINES = 30;
 export const MAX_DURATION_MS = 2000;
@@ -369,11 +377,42 @@ export async function renderGif(gifPath, options = {}) {
     if (!stream || typeof stream.write !== "function") return;
     if (stream.isTTY === false) return;
 
-    const gif = decodeGif(readFileSync(gifPath));
+    const env = options.env ?? process.env;
+    const protocol = detectImageProtocol(env);
+    const raw = readFileSync(gifPath);
+
+    if (protocol === "iterm") {
+      if (raw.length < 10) return;
+      const width = raw.readUInt16LE(6);
+      const height = raw.readUInt16LE(8);
+      if (!width || !height) return;
+      const box = nativeBox(width, height, stream, {
+        maxCols: options.maxCols,
+        maxRows: options.maxRows ?? options.maxLines,
+      });
+      stream.write(itermSequence(raw, box));
+      return;
+    }
+
+    const gif = decodeGif(raw);
     if (gif.frames.length === 0) return;
 
+    if (protocol === "kitty") {
+      const box = nativeBox(gif.width, gif.height, stream, {
+        maxCols: options.maxCols,
+        maxRows: options.maxRows ?? options.maxLines,
+      });
+      stream.write(
+        kittyAnimatedSequence(gif.frames, gif.width, gif.height, {
+          rows: box.rows,
+          maxDurationMs: options.maxDurationMs,
+        }),
+      );
+      return;
+    }
+
     const size = displaySize(gif, stream, options);
-    const truecolor = detectColorMode(options.env ?? process.env) === "truecolor";
+    const truecolor = detectColorMode(env) === "truecolor";
     const frameLines = gif.frames.map((frame) =>
       toAnsiLines(downsample(frame.rgba, gif.width, gif.height, size.width, size.height), size.width, size.height, {
         truecolor,
@@ -400,10 +439,35 @@ export function renderGifStatic(gifPath, options = {}) {
   try {
     const stream = options.stream ?? process.stdout;
     if (!stream || stream.isTTY === false) return "";
-    const gif = decodeGif(readFileSync(gifPath));
+    const env = options.env ?? process.env;
+    const protocol = detectImageProtocol(env);
+    const raw = readFileSync(gifPath);
+
+    if (protocol === "iterm") {
+      if (raw.length < 10) return "";
+      const width = raw.readUInt16LE(6);
+      const height = raw.readUInt16LE(8);
+      if (!width || !height) return "";
+      const box = nativeBox(width, height, stream, {
+        maxCols: options.maxCols,
+        maxRows: options.maxRows ?? options.maxLines,
+      });
+      return itermSequence(raw, box);
+    }
+
+    const gif = decodeGif(raw);
     if (gif.frames.length === 0) return "";
+
+    if (protocol === "kitty") {
+      const box = nativeBox(gif.width, gif.height, stream, {
+        maxCols: options.maxCols,
+        maxRows: options.maxRows ?? options.maxLines,
+      });
+      return kittyStaticSequence(gif.frames[0].rgba, gif.width, gif.height, { rows: box.rows });
+    }
+
     const size = displaySize(gif, stream, options);
-    const truecolor = detectColorMode(options.env ?? process.env) === "truecolor";
+    const truecolor = detectColorMode(env) === "truecolor";
     const first = gif.frames[0];
     const lines = toAnsiLines(
       downsample(first.rgba, gif.width, gif.height, size.width, size.height),

@@ -13,6 +13,7 @@ const cleanEnv = {
   CI: "",
   NO_COLOR: "",
   BUGLOL_DISABLED: "0",
+  BUGLOL_PROTOCOL: "half",
 };
 
 function runGifrun(args, options = {}) {

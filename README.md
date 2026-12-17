@@ -33,7 +33,8 @@
 - **Zero configuration** — works the moment you run it
 - **Two ways to use** — wrap any command, or add a single import
 - **Smart detection** — success, crash, and `EADDRINUSE` port conflicts
-- **Works everywhere** — half-block rendering with automatic truecolor → 256-color fallback, real transparency, and color-coded status headers (green success, red error, amber port busy); scales the GIF to your terminal height (up to 72×60 pixels)
+- **Real GIFs in modern terminals** — native inline-image protocols for iTerm2, WezTerm, kitty, and Ghostty (full resolution, original animation)
+- **Works everywhere else** — automatic half-block (`▀`) fallback (VS Code terminal, macOS Terminal.app, Windows Terminal, etc.) with truecolor → 256-color fallback, real transparency, and color-coded status headers (green success, red error, amber port busy)
 - **Respectful by default** — silent in CI, with `NO_COLOR`, on non-TTY output, or when disabled
 - **Safe by design** — never crashes your app, never hides errors, never changes the exit code
 - **Tiny** — ~72 KB packed, 1 pure-JS runtime dependency, no native modules
@@ -103,12 +104,21 @@ All keys are optional; invalid values are ignored.
 | `BUGLOL_DISABLED=1` | Disable all reactions |
 | `NO_COLOR=1` | Disable all reactions |
 | `CI=true` | Disable all reactions |
+| `BUGLOL_PROTOCOL=half` | Force half-block rendering (skip native image protocols) |
+| `BUGLOL_PROTOCOL=iterm` | Force the iTerm2 inline-image protocol |
+| `BUGLOL_PROTOCOL=kitty` | Force the kitty graphics protocol |
 
 **BugLOL** is also automatically silent when stdout is not a TTY (pipes, files, test runners).
 
 ## How it works
 
-**BugLOL** decodes the bundled GIFs with [`gifuct-js`](https://www.npmjs.com/package/gifuct-js) and renders them as half-block (`▀`) ANSI frames, using a pixel of the image per terminal cell. Colors are detected automatically: 24-bit truecolor where supported, otherwise a nearest-match xterm-256 palette (so it still renders on macOS Terminal.app and similar). Each reaction starts with a colored status line (`● SUCCESS` green, `● ERROR` red, `● PORT BUSY` amber), the caption below matches that color, transparent pixels stay transparent, animation is capped at 2 seconds, the cursor is hidden only while playing and always restored, and the final frame stays on screen with the caption underneath.
+**BugLOL** picks the best renderer for your terminal automatically:
+
+- **iTerm2 / WezTerm** → the original animated GIF is sent via the iTerm2 inline-image protocol (OSC 1337) at full resolution.
+- **kitty / Ghostty** → every GIF frame is encoded to PNG in memory and sent with the kitty graphics protocol, with per-frame delays, finite looping, and transparency.
+- **Everything else** (VS Code terminal, macOS Terminal.app, Windows Terminal, tmux/screen, pipes) → the GIF is decoded with [`gifuct-js`](https://www.npmjs.com/package/gifuct-js) and drawn as half-block (`▀`) ANSI frames for your terminal height. Colors are detected automatically: 24-bit truecolor where supported, otherwise a nearest-match xterm-256 palette.
+
+Each reaction starts with a colored status line (`● SUCCESS` green, `● ERROR` red, `● PORT BUSY` amber), and the caption below matches that color. Animation is capped at 2 seconds, the cursor is hidden only while playing and always restored, and the final frame stays on screen with the caption underneath.
 
 No images are downloaded, no telemetry is collected, and nothing is written outside your terminal.
 
@@ -144,6 +154,7 @@ src/index.js      react(kind) orchestration + captions
 src/auto.js       import-side-effect process hooks
 src/detect.js     pure outcome classifier
 src/render.js     GIF decoding + half-block ANSI animation
+src/native.js     iTerm2 / kitty inline-image protocols + PNG encoder
 src/config.js     config loading + silence checks
 assets/           bundled GIFs (shipped)
 docs/             preview + logo (not shipped)
@@ -154,7 +165,9 @@ fixtures/, test/  test helpers and suites
 ## Requirements
 
 - Node.js 18 or newer
-- A truecolor terminal (iTerm2, WezTerm, kitty, Ghostty, Windows Terminal, VS Code terminal, and most modern terminals)
+- A terminal:
+  - **Real inline GIFs:** iTerm2, WezTerm, kitty, Ghostty (not inside tmux/screen)
+  - **Half-block fallback (any 256-color terminal):** VS Code terminal, macOS Terminal.app, Windows Terminal, and most others
 
 ## License
 
