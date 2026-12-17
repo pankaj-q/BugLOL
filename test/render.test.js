@@ -155,6 +155,19 @@ test("renderGif never throws on missing files", async () => {
   assert.equal(stream.chunks.length, 0);
 });
 
+test("renderGif uses more terminal rows when available (larger GIF)", async () => {
+  const small = memoryStream({ rows: 24, columns: 80 });
+  const tall = memoryStream({ rows: 50, columns: 100 });
+  const options = { maxDurationMs: 10, sleep: async () => {} };
+  await renderGif(new URL("../assets/success.gif", import.meta.url).pathname, { ...options, stream: small });
+  await renderGif(new URL("../assets/success.gif", import.meta.url).pathname, { ...options, stream: tall });
+  const heightOf = (stream) => stream.chunks.join("").split("\x1b[K\n").length;
+  // Each loop draws N rows; tall terminal draws a bigger frame than the 24-row one.
+  const smallRows = heightOf(small) / 2;
+  const tallRows = heightOf(tall) / 2;
+  assert.ok(tallRows > smallRows, `tall (${tallRows}) should exceed small (${smallRows})`);
+});
+
 test("renderGif draws frames to a TTY stream", async () => {
   const stream = memoryStream();
   await renderGif(new URL("../assets/port.gif", import.meta.url).pathname, {

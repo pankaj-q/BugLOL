@@ -5,8 +5,8 @@
 import { readFileSync } from "node:fs";
 import { parseGIF, decompressFrames } from "gifuct-js";
 
-export const MAX_COLS = 48;
-export const MAX_LINES = 18;
+export const MAX_COLS = 72;
+export const MAX_LINES = 30;
 export const MAX_DURATION_MS = 2000;
 
 const HIDE_CURSOR = "\x1b[?25l";
@@ -344,8 +344,9 @@ export async function playFrames(stream, frameLines, delays, options = {}) {
 function displaySize(gif, stream, options) {
   const termCols = Number.isInteger(stream.columns) ? stream.columns : 80;
   const termRows = Number.isInteger(stream.rows) ? stream.rows : 24;
+  // Leave room for the status header, caption, and the shell prompt after the frame.
   const maxCols = Math.min(options.maxCols ?? MAX_COLS, Math.max(8, termCols - 2));
-  const maxLines = Math.min(options.maxLines ?? MAX_LINES, Math.max(4, termRows - 4));
+  const maxLines = Math.min(options.maxLines ?? MAX_LINES, Math.max(4, termRows - 5));
   return fitSize(gif.width, gif.height, maxCols, maxLines);
 }
 

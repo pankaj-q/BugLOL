@@ -33,7 +33,7 @@
 - **Zero configuration** — works the moment you run it
 - **Two ways to use** — wrap any command, or add a single import
 - **Smart detection** — success, crash, and `EADDRINUSE` port conflicts
-- **Works everywhere** — half-block rendering with automatic truecolor → 256-color fallback, real transparency, and color-coded status headers (green success, red error, amber port busy)
+- **Works everywhere** — half-block rendering with automatic truecolor → 256-color fallback, real transparency, and color-coded status headers (green success, red error, amber port busy); scales the GIF to your terminal height (up to 72×60 pixels)
 - **Respectful by default** — silent in CI, with `NO_COLOR`, on non-TTY output, or when disabled
 - **Safe by design** — never crashes your app, never hides errors, never changes the exit code
 - **Tiny** — ~72 KB packed, 1 pure-JS runtime dependency, no native modules
