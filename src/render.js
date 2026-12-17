@@ -1,16 +1,305 @@
-// Terminal rendering: capability detection + half-block ANSI GIF animation.
-// MVP renders via half-block only; native protocols (iTerm2/kitty/sixel) come later.
+// Terminal rendering: half-block ANSI GIF animation.
+// Works in every modern terminal (truecolor); transparent GIF pixels stay transparent.
+
+import { readFileSync } from "node:fs";
+import { parseGIF, decompressFrames } from "gifuct-js";
+
+export const MAX_COLS = 40;
+export const MAX_LINES = 16;
+export const MAX_DURATION_MS = 2000;
+
+const HIDE_CURSOR = "\x1b[?25l";
+const SHOW_CURSOR = "\x1b[?25h";
+const RESET = "\x1b[0m";
+const BG_DEFAULT = "\x1b[49m";
+const ALPHA_CUTOFF = 48;
+
+const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Render one animated GIF to the terminal.
+ * Decode a GIF buffer into fully composited RGBA frames (disposal handled).
+ *
+ * @param {Uint8Array | ArrayBuffer} buffer
+ * @returns {{ width: number, height: number, frames: Array<{ rgba: Uint8ClampedArray, delay: number }> }}
+ */
+export function decodeGif(buffer) {
+  const gif = parseGIF(buffer);
+  const width = gif.lsd.width;
+  const height = gif.lsd.height;
+  const decoded = decompressFrames(gif, true);
+
+  const canvas = new Uint8ClampedArray(width * height * 4);
+  const frames = [];
+  let prevDisposal = 0;
+  let prevRect = null;
+  let saved = null;
+
+  for (const frame of decoded) {
+    const { left, top, width: fw, height: fh } = frame.dims;
+
+    if (prevDisposal === 2 && prevRect) {
+      clearRect(canvas, width, height, prevRect);
+    } else if (prevDisposal === 3 && saved) {
+      canvas.set(saved);
+    }
+    if (frame.disposalType === 3) saved = new Uint8ClampedArray(canvas);
+
+    const patch = frame.patch;
+    for (let y = 0; y < fh; y++) {
+      const cy = top + y;
+      if (cy < 0 || cy >= height) continue;
+      for (let x = 0; x < fw; x++) {
+        const cx = left + x;
+        if (cx < 0 || cx >= width) continue;
+        const si = (y * fw + x) * 4;
+        if (patch[si + 3] === 0) continue;
+        const di = (cy * width + cx) * 4;
+        canvas[di] = patch[si];
+        canvas[di + 1] = patch[si + 1];
+        canvas[di + 2] = patch[si + 2];
+        canvas[di + 3] = patch[si + 3];
+      }
+    }
+
+    frames.push({ rgba: new Uint8ClampedArray(canvas), delay: clampDelay(frame.delay) });
+    prevDisposal = frame.disposalType;
+    prevRect = { left, top, width: fw, height: fh };
+  }
+
+  return { width, height, frames };
+}
+
+function clearRect(canvas, width, height, rect) {
+  const x0 = Math.max(0, rect.left);
+  const y0 = Math.max(0, rect.top);
+  const x1 = Math.min(width, rect.left + rect.width);
+  const y1 = Math.min(height, rect.top + rect.height);
+  for (let y = y0; y < y1; y++) {
+    const start = (y * width + x0) * 4;
+    canvas.fill(0, start, start + (x1 - x0) * 4);
+  }
+}
+
+function clampDelay(delay) {
+  const n = Number(delay);
+  if (!Number.isFinite(n) || n <= 0) return 100;
+  return Math.min(500, Math.max(20, Math.round(n)));
+}
+
+/**
+ * Fit the image into a terminal box (1 col = 1 px wide, 1 line = 2 px tall).
+ * Never upscales.
+ *
+ * @param {number} width
+ * @param {number} height
+ * @param {number} [maxCols]
+ * @param {number} [maxLines]
+ * @returns {{ width: number, height: number }}
+ */
+export function fitSize(width, height, maxCols = MAX_COLS, maxLines = MAX_LINES) {
+  const scale = Math.min(maxCols / width, (maxLines * 2) / height, 1);
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
+/**
+ * Area-average downsample RGBA (alpha-weighted to avoid dark fringes).
+ *
+ * @param {Uint8ClampedArray} rgba
+ * @param {number} srcW
+ * @param {number} srcH
+ * @param {number} dstW
+ * @param {number} dstH
+ * @returns {Uint8ClampedArray}
+ */
+export function downsample(rgba, srcW, srcH, dstW, dstH) {
+  const out = new Uint8ClampedArray(dstW * dstH * 4);
+  for (let dy = 0; dy < dstH; dy++) {
+    const y0 = Math.floor((dy * srcH) / dstH);
+    const y1 = Math.max(y0 + 1, Math.ceil(((dy + 1) * srcH) / dstH));
+    for (let dx = 0; dx < dstW; dx++) {
+      const x0 = Math.floor((dx * srcW) / dstW);
+      const x1 = Math.max(x0 + 1, Math.ceil(((dx + 1) * srcW) / dstW));
+
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let alphaSum = 0;
+      let weightSum = 0;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * srcW + x) * 4;
+          const pa = rgba[i + 3];
+          if (!pa) continue;
+          r += rgba[i] * pa;
+          g += rgba[i + 1] * pa;
+          b += rgba[i + 2] * pa;
+          alphaSum += pa;
+          weightSum += pa;
+        }
+      }
+      const oi = (dy * dstW + dx) * 4;
+      if (weightSum) {
+        out[oi] = r / weightSum;
+        out[oi + 1] = g / weightSum;
+        out[oi + 2] = b / weightSum;
+      }
+      const count = (y1 - y0) * (x1 - x0);
+      out[oi + 3] = count ? Math.round(alphaSum / count) : 0;
+    }
+  }
+  return out;
+}
+
+/**
+ * Convert RGBA pixels into half-block ANSI lines ("▀" = top pixel fg, bottom bg).
+ * Transparent pixels emit spaces with default background.
+ *
+ * @param {Uint8ClampedArray} rgba
+ * @param {number} width
+ * @param {number} height
+ * @returns {string[]}
+ */
+export function toAnsiLines(rgba, width, height) {
+  const rows = Math.ceil(height / 2);
+  const lines = [];
+  for (let row = 0; row < rows; row++) {
+    let out = "";
+    let fg = null;
+    let bg = null;
+    for (let x = 0; x < width; x++) {
+      const top = opaquePixel(rgba, width, height, x, row * 2);
+      const bottom = opaquePixel(rgba, width, height, x, row * 2 + 1);
+
+      if (!top && !bottom) {
+        if (fg !== null || bg !== null) {
+          out += RESET;
+          fg = null;
+          bg = null;
+        }
+        out += " ";
+        continue;
+      }
+
+      const chosen = top ?? bottom;
+      const f = `${chosen[0]};${chosen[1]};${chosen[2]}`;
+      if (f !== fg) {
+        out += `\x1b[38;2;${f}m`;
+        fg = f;
+      }
+      if (top && bottom) {
+        const b = `${bottom[0]};${bottom[1]};${bottom[2]}`;
+        if (b !== bg) {
+          out += `\x1b[48;2;${b}m`;
+          bg = b;
+        }
+        out += "▀";
+      } else {
+        if (bg !== null) {
+          out += BG_DEFAULT;
+          bg = null;
+        }
+        out += top ? "▀" : "▄";
+      }
+    }
+    if (fg !== null || bg !== null) out += RESET;
+    lines.push(out);
+  }
+  return lines;
+}
+
+function opaquePixel(rgba, width, height, x, y) {
+  if (y >= height) return null;
+  const i = (y * width + x) * 4;
+  if (rgba[i + 3] < ALPHA_CUTOFF) return null;
+  return [rgba[i], rgba[i + 1], rgba[i + 2]];
+}
+
+/**
+ * Play pre-rendered ANSI frames in place. Hides the cursor while playing and
+ * always restores it. The final frame stays on screen with the cursor on the
+ * line below.
+ *
+ * @param {{ write: (s: string) => unknown }} stream
+ * @param {string[][]} frameLines
+ * @param {number[]} delays
+ * @param {{ maxDurationMs?: number, sleep?: (ms: number) => Promise<void> }} [options]
+ */
+export async function playFrames(stream, frameLines, delays, options = {}) {
+  if (!Array.isArray(frameLines) || frameLines.length === 0) return;
+  const sleep = options.sleep ?? defaultSleep;
+  const cap = Math.min(MAX_DURATION_MS * 2, Math.max(0, options.maxDurationMs ?? MAX_DURATION_MS));
+  const loopDuration = Math.max(1, delays.reduce((sum, d) => sum + d, 0));
+  const loops = Math.min(50, Math.max(1, Math.floor(cap / loopDuration)));
+
+  let restored = false;
+  const restoreCursor = () => {
+    if (restored) return;
+    restored = true;
+    try {
+      stream.write(SHOW_CURSOR);
+    } catch {
+      // ignore
+    }
+  };
+  process.once("exit", restoreCursor);
+
+  try {
+    stream.write(HIDE_CURSOR);
+    let drawnOnce = false;
+    for (let loop = 0; loop < loops; loop++) {
+      for (let i = 0; i < frameLines.length; i++) {
+        const lines = frameLines[i];
+        if (!Array.isArray(lines) || lines.length === 0) continue;
+        if (drawnOnce) stream.write(`\x1b[${lines.length}A`);
+        stream.write(lines.map((line) => `\r${line}${RESET}\x1b[K\n`).join(""));
+        drawnOnce = true;
+        await sleep(delays[i] ?? 100);
+      }
+    }
+  } finally {
+    restoreCursor();
+    process.removeListener("exit", restoreCursor);
+  }
+}
+
+/**
+ * Render one animated GIF to the terminal. Never throws.
  *
  * @param {string} gifPath
- * @param {{ position?: "bottom" | "top" }} [options]
+ * @param {{
+ *   stream?: NodeJS.WriteStream,
+ *   maxCols?: number,
+ *   maxLines?: number,
+ *   maxDurationMs?: number,
+ *   sleep?: (ms: number) => Promise<void>,
+ * }} [options]
  * @returns {Promise<void>}
  */
 export async function renderGif(gifPath, options = {}) {
-  // TODO: decode with gifuct-js, downsample, draw half-block frames with a hard
-  //       duration cap, always restore cursor. Swallow all errors.
-  void gifPath;
-  void options;
+  try {
+    const stream = options.stream ?? process.stdout;
+    if (!stream || typeof stream.write !== "function") return;
+    if (stream.isTTY === false) return;
+
+    const gif = decodeGif(readFileSync(gifPath));
+    if (gif.frames.length === 0) return;
+
+    const termCols = Number.isInteger(stream.columns) ? stream.columns : 80;
+    const termRows = Number.isInteger(stream.rows) ? stream.rows : 24;
+    const maxCols = Math.min(options.maxCols ?? MAX_COLS, Math.max(8, termCols - 2));
+    const maxLines = Math.min(options.maxLines ?? MAX_LINES, Math.max(4, termRows - 4));
+
+    const size = fitSize(gif.width, gif.height, maxCols, maxLines);
+    const frameLines = gif.frames.map((frame) =>
+      toAnsiLines(downsample(frame.rgba, gif.width, gif.height, size.width, size.height), size.width, size.height),
+    );
+    const delays = gif.frames.map((frame) => frame.delay);
+
+    await playFrames(stream, frameLines, delays, options);
+  } catch {
+    // Rendering must never break the user's process.
+  }
 }
