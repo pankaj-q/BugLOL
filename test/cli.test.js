@@ -115,6 +115,23 @@ test("PTY: wrapper reacts success while a long-running process is still alive", 
   assert.equal((slow.stdout.match(/Congratulations/g) ?? []).length, 1);
 });
 
+test("PTY: nested buglol wrappers react only once", (t) => {
+  if (!usesPty) return t.skip("pseudo-terminal test needs a Unix pty");
+
+  const res = runInPty([NODE, BIN, NODE, BIN, NODE, `${FIXTURES}ok.js`]);
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stdout, /fixture-ok/);
+  assert.equal((res.stdout.match(/Congratulations/g) ?? []).length, 1);
+});
+
+test("PTY: auto-import stays silent when already run under the wrapper", (t) => {
+  if (!usesPty) return t.skip("pseudo-terminal test needs a Unix pty");
+
+  const res = runInPty([NODE, BIN, NODE, `${FIXTURES}ok_auto.js`]);
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal((res.stdout.match(/Congratulations/g) ?? []).length, 1);
+});
+
 test("PTY: wrapper detects EADDRINUSE while nodemon-like child stays alive", (t) => {
   if (!usesPty) return t.skip("pseudo-terminal test needs a Unix pty");
 

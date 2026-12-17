@@ -65,12 +65,17 @@ async function main() {
   }
 
   const [command, ...commandArgs] = args;
+  const nested = process.env.BUGLOL_WRAPPED === "1";
   let stderrTail = "";
   let spawnError = null;
   let child;
 
   try {
-    child = spawn(command, commandArgs, { stdio: ["inherit", "inherit", "pipe"], shell: false });
+    child = spawn(command, commandArgs, {
+      stdio: ["inherit", "inherit", "pipe"],
+      shell: false,
+      env: { ...process.env, BUGLOL_WRAPPED: "1" },
+    });
   } catch (error) {
     spawnError = error;
   }
@@ -78,7 +83,7 @@ async function main() {
   if (!child) {
     process.stderr.write(`buglol: ${spawnError?.message ?? "failed to spawn command"}\n`);
     process.exitCode = spawnError?.code === "ENOENT" ? 127 : 1;
-    await react("error");
+    if (!nested) await react("error");
     return;
   }
 
@@ -125,7 +130,7 @@ async function main() {
         // ignore
       }
       stderrTail = (stderrTail + chunk.toString("utf8")).slice(-MAX_STDERR_TAIL);
-      if (!portShown && isPortBusy(stderrTail)) showPortOnce();
+      if (!nested && !portShown && isPortBusy(stderrTail)) showPortOnce();
     });
   }
 
@@ -133,7 +138,7 @@ async function main() {
   // success ("code is running"); the timer is unref'd so it never delays a
   // normal exit.
   const graceMs = runningAfterMs(process.env);
-  if (graceMs > 0) {
+  if (!nested && graceMs > 0) {
     runningTimer = setTimeout(() => {
       runningTimer = null;
       if (!portShown && child.exitCode === null && child.signalCode === null) {
@@ -174,7 +179,7 @@ async function main() {
     process.exitCode = spawnError?.code === "ENOENT" ? 127 : 1;
   }
 
-  const kind = classify({ code, signal, stderr: stderrTail, error: spawnError });
+  const kind = nested ? null : classify({ code, signal, stderr: stderrTail, error: spawnError });
   if (kind === "port" && portShown) {
     await portReaction;
   } else if (kind === "success" && runningSuccessShown) {

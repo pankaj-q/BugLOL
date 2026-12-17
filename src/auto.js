@@ -14,7 +14,7 @@ const REGISTERED = Symbol.for("buglol.auto.registered");
 
 if (!globalThis[REGISTERED]) {
   globalThis[REGISTERED] = true;
-  installHooks();
+  if (process.env.BUGLOL_WRAPPED !== "1") installHooks();
 }
 
 function installHooks() {

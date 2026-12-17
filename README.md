@@ -75,6 +75,10 @@ watchers) never exit on success, so if the process is still alive after 2
 seconds BugLOL shows the success reaction once — if it later crashes, the error
 reaction still plays. Tune this with `BUGLOL_RUNNING_AFTER_MS`.
 
+Use only one wrapper: either run `buglol <command>` directly (or wrap your npm
+script), not both. Nested wrappers and auto-import inside a wrapper are detected
+automatically so only one reaction plays.
+
 ### 2. Auto-import
 
 Prefer no wrapper? Add one line at the top of your entry file:
