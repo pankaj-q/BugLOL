@@ -1,35 +1,87 @@
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/pankaj-q/npmExtension/main/docs/logo.gif" width="120" alt="gifrun" />
+
 # gifrun
 
-Show a coding-preview GIF when your code runs, crashes, or a port is busy.
+**Instant terminal feedback for your code — a GIF when it runs, a GIF when it breaks, a GIF when the port is taken.**
 
-> Work in progress — boilerplate scaffolded, logic coming next.
+[![npm version](https://img.shields.io/npm/v/gifrun.svg)](https://www.npmjs.com/package/gifrun)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![node](https://img.shields.io/badge/node-%3E%3D18-339933.svg)](https://nodejs.org)
+[![dependencies](https://img.shields.io/badge/runtime%20deps-1-important.svg)](package.json)
 
-## Usage
+</div>
+
+---
+
+## Preview
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pankaj-q/npmExtension/main/docs/preview.png" width="640" alt="gifrun preview" />
+</p>
+
+| Outcome | Reaction |
+| --- | --- |
+| Code ran successfully | 🎉 *Congratulations, your code is running!* |
+| Code crashed | 🐛 *Mein bug hoon re!* |
+| Port already in use | 🚧 *Port is busy. Try a different port.* |
+
+## Features
+
+- **Zero configuration** — works the moment you run it
+- **Two ways to use** — wrap any command, or add a single import
+- **Smart detection** — success, crash, and `EADDRINUSE` port conflicts
+- **Works everywhere** — truecolor half-block rendering in any modern terminal, with real transparency
+- **Respectful by default** — silent in CI, with `NO_COLOR`, on non-TTY output, or when disabled
+- **Safe by design** — never crashes your app, never hides errors, never changes the exit code
+- **Tiny** — ~95 KB packed, 1 pure-JS runtime dependency, no native modules
+
+## Install
+
+```bash
+npm install --save-dev gifrun
+```
+
+Or run it ad hoc with `npx`:
 
 ```bash
 npx gifrun node app.js
-npx gifrun npm run dev
 ```
 
-Or opt in from code:
+## Usage
+
+### 1. Wrapper command (recommended)
+
+Prefix any command. Everything runs normally — GIFs react when it finishes.
+
+```bash
+npx gifrun node server.js
+npx gifrun npm run dev
+npx gifrun npm test
+```
+
+The wrapper forwards stdin/stdout, passes stderr through untouched, preserves the
+exact exit code, and forwards `SIGINT`/`SIGTERM`. It can also detect a busy port
+because it sees the child's stderr.
+
+### 2. Auto-import
+
+Prefer no wrapper? Add one line at the top of your entry file:
 
 ```js
 import "gifrun/auto";
 ```
 
-## Behavior
+- Successful exit → animated reaction (in `beforeExit`)
+- Uncaught exception → static reaction drawn synchronously before the stack trace
+- Exit code and behavior are never altered
 
-| Outcome | Reacts with |
-| --- | --- |
-| Exit code `0` | success GIF + "Code is running" |
-| Non-zero exit / uncaught error | error GIF |
-| `EADDRINUSE` | port-busy GIF |
+> Port-conflict detection is only available in wrapper mode.
 
-Silent in CI, `NO_COLOR`, non-TTY, or when `GIFRUN_DISABLED=1`.
+## Configuration
 
-## Config (optional)
-
-`.gifrunrc.json`:
+Create an optional `.gifrunrc.json` in your project root:
 
 ```json
 {
@@ -41,9 +93,68 @@ Silent in CI, `NO_COLOR`, non-TTY, or when `GIFRUN_DISABLED=1`.
 }
 ```
 
+All keys are optional; invalid values are ignored.
+
+### Environment variables
+
+| Variable | Effect |
+| --- | --- |
+| `GIFRUN_DISABLED=1` | Disable all reactions |
+| `NO_COLOR=1` | Disable all reactions |
+| `CI=true` | Disable all reactions |
+
+`gifrun` is also automatically silent when stdout is not a TTY (pipes, files, test runners).
+
+## How it works
+
+`gifrun` decodes the bundled GIFs with [`gifuct-js`](https://www.npmjs.com/package/gifuct-js) and renders them as half-block (`▀`) ANSI frames, using a pixel of the image per terminal cell. Transparent pixels stay transparent, animation is capped at 2 seconds, the cursor is hidden only while playing and always restored, and the final frame stays on screen with the caption underneath.
+
+No images are downloaded, no telemetry is collected, and nothing is written outside your terminal.
+
+## Customize the GIFs
+
+The package ships three small optimized GIFs in `assets/`:
+
+| File | Shown when |
+| --- | --- |
+| `assets/success.gif` | Command exits with code `0` |
+| `assets/error.gif` | Command exits non-zero or throws |
+| `assets/port.gif` | `EADDRINUSE` / "address already in use" |
+
+To use your own, replace a file with the same name (transparent GIF, ideally ≤ 128 px per side and ≤ 2.5 s per loop). Run the asset check to validate:
+
+```bash
+npm run check:assets
+```
+
 ## Development
 
 ```bash
-npm test
-npm run check:assets
+npm test                # unit + integration + pseudo-terminal tests
+npm run check:assets    # validate GIF dimensions, duration, size, looping
+python3 scripts/gen_assets.py   # regenerate assets from scripts/sources/ (macOS: uses Vision for background removal)
 ```
+
+Project layout:
+
+```
+bin/gifrun.js     CLI wrapper
+src/index.js      react(kind) orchestration + captions
+src/auto.js       import-side-effect process hooks
+src/detect.js     pure outcome classifier
+src/render.js     GIF decoding + half-block ANSI animation
+src/config.js     config loading + silence checks
+assets/           bundled GIFs (shipped)
+docs/             preview + logo (not shipped)
+scripts/          asset generator + validation
+fixtures/, test/  test helpers and suites
+```
+
+## Requirements
+
+- Node.js 18 or newer
+- A truecolor terminal (iTerm2, WezTerm, kitty, Ghostty, Windows Terminal, VS Code terminal, and most modern terminals)
+
+## License
+
+[MIT](LICENSE)

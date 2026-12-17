@@ -4,6 +4,14 @@
   "description": "Show a coding-preview GIF when your code runs, crashes, or a port is busy.",
   "license": "MIT",
   "author": "Pankaj",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pankaj-q/npmExtension.git"
+  },
+  "homepage": "https://github.com/pankaj-q/npmExtension#readme",
+  "bugs": {
+    "url": "https://github.com/pankaj-q/npmExtension/issues"
+  },
   "type": "module",
   "main": "./src/index.js",
   "exports": {
@@ -17,7 +25,8 @@
     "bin",
     "src",
     "assets",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=18"
