@@ -1,5 +1,5 @@
 {
-  "name": "errky",
+  "name": "buglol",
   "version": "0.1.0",
   "description": "Show a coding-preview GIF when your code runs, crashes, or a port is busy.",
   "license": "MIT",
@@ -19,7 +19,7 @@
     "./auto": "./src/auto.js"
   },
   "bin": {
-    "errky": "./bin/errky.js"
+    "buglol": "./bin/buglol.js"
   },
   "files": [
     "bin",

@@ -16,19 +16,19 @@ const tty = { isTTY: true };
 const pipe = { isTTY: false };
 
 function tempDirWithConfig(contents) {
-  const dir = mkdtempSync(join(tmpdir(), "errky-config-"));
-  writeFileSync(join(dir, ".errkyrc.json"), contents);
+  const dir = mkdtempSync(join(tmpdir(), "buglol-config-"));
+  writeFileSync(join(dir, ".buglolrc.json"), contents);
   return dir;
 }
 
 test("missing config file falls back to defaults", () => {
-  const dir = mkdtempSync(join(tmpdir(), "errky-config-"));
+  const dir = mkdtempSync(join(tmpdir(), "buglol-config-"));
   assert.deepEqual(loadConfig(dir), DEFAULT_CONFIG);
 });
 
 test("partial config merges over defaults", () => {
-  const dir = tempDirWithConfig(JSON.stringify({ error: false, position: "top" }));
-  assert.deepEqual(loadConfig(dir), { ...DEFAULT_CONFIG, error: false, position: "top" });
+  const dir = tempDirWithConfig(JSON.stringify({ error: false }));
+  assert.deepEqual(loadConfig(dir), { ...DEFAULT_CONFIG, error: false });
 });
 
 test("invalid JSON falls back to defaults without throwing", () => {
@@ -38,16 +38,11 @@ test("invalid JSON falls back to defaults without throwing", () => {
 
 test("wrong types and unknown keys are ignored", () => {
   assert.deepEqual(
-    normalizeConfig({ enabled: "yes", error: 0, position: "left", extra: true }),
+    normalizeConfig({ enabled: "yes", error: 0, extra: true }),
     DEFAULT_CONFIG,
   );
   assert.deepEqual(normalizeConfig(null), DEFAULT_CONFIG);
   assert.deepEqual(normalizeConfig([1, 2]), DEFAULT_CONFIG);
-});
-
-test("invalid position is ignored", () => {
-  assert.equal(normalizeConfig({ position: "middle" }).position, "bottom");
-  assert.equal(normalizeConfig({ position: "top" }).position, "top");
 });
 
 test("isEnabledFor respects master switch and per-kind flag", () => {
@@ -57,15 +52,15 @@ test("isEnabledFor respects master switch and per-kind flag", () => {
   assert.equal(isEnabledFor({ ...DEFAULT_CONFIG, port: false }, "error"), true);
 });
 
-test("isSilent suppresses in CI, NO_COLOR, ERRKY_DISABLED, non-TTY", () => {
+test("isSilent suppresses in CI, NO_COLOR, BUGLOL_DISABLED, non-TTY", () => {
   assert.equal(isSilent({}, tty), false);
   assert.equal(isSilent({ CI: "true" }, tty), true);
   assert.equal(isSilent({ CI: "1" }, tty), true);
   assert.equal(isSilent({ CI: "false" }, tty), false);
   assert.equal(isSilent({ NO_COLOR: "1" }, tty), true);
   assert.equal(isSilent({ NO_COLOR: "" }, tty), false);
-  assert.equal(isSilent({ ERRKY_DISABLED: "1" }, tty), true);
-  assert.equal(isSilent({ ERRKY_DISABLED: "0" }, tty), false);
+  assert.equal(isSilent({ BUGLOL_DISABLED: "1" }, tty), true);
+  assert.equal(isSilent({ BUGLOL_DISABLED: "0" }, tty), false);
   assert.equal(isSilent({}, pipe), true);
   assert.equal(isSilent({}, undefined), true);
 });

@@ -3,11 +3,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** @typedef {{ enabled: boolean, success: boolean, error: boolean, port: boolean, position: "bottom" | "top" }} Config */
+/** @typedef {{ enabled: boolean, success: boolean, error: boolean, port: boolean }} Config */
 
-const CONFIG_FILE = ".errkyrc.json";
+const CONFIG_FILE = ".buglolrc.json";
 const BOOLEAN_KEYS = ["enabled", "success", "error", "port"];
-const POSITIONS = ["bottom", "top"];
 
 /** @type {Config} */
 export const DEFAULT_CONFIG = Object.freeze({
@@ -15,7 +14,6 @@ export const DEFAULT_CONFIG = Object.freeze({
   success: true,
   error: true,
   port: true,
-  position: "bottom",
 });
 
 /**
@@ -34,14 +32,11 @@ export function normalizeConfig(raw) {
   for (const key of BOOLEAN_KEYS) {
     if (typeof input[key] === "boolean") config[key] = input[key];
   }
-  if (typeof input.position === "string" && POSITIONS.includes(input.position)) {
-    config.position = input.position;
-  }
   return config;
 }
 
 /**
- * Load config from optional `.errkyrc.json` in `cwd`, merged over defaults.
+ * Load config from optional `.buglolrc.json` in `cwd`, merged over defaults.
  * Missing/invalid files fall back to defaults — never throws.
  *
  * @param {string} [cwd]
@@ -66,14 +61,14 @@ function isTruthyEnv(value) {
 }
 
 /**
- * True when output should be suppressed: CI, NO_COLOR, non-TTY, ERRKY_DISABLED.
+ * True when output should be suppressed: CI, NO_COLOR, non-TTY, BUGLOL_DISABLED.
  *
  * @param {NodeJS.ProcessEnv} [env]
  * @param {{ isTTY?: boolean }} [stream]
  * @returns {boolean}
  */
 export function isSilent(env = process.env, stream = process.stdout) {
-  if (isTruthyEnv(env.ERRKY_DISABLED)) return true;
+  if (isTruthyEnv(env.BUGLOL_DISABLED)) return true;
   if (isTruthyEnv(env.CI)) return true;
   if (typeof env.NO_COLOR === "string" && env.NO_COLOR !== "") return true;
   return !stream?.isTTY;

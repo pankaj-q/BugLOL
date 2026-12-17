@@ -31,8 +31,8 @@ export const MESSAGES = Object.freeze({
  * @returns {string | null}
  */
 export function assetPath(kind) {
-  const file = ASSETS[kind];
-  return file ? join(ASSET_DIR, file) : null;
+  if (typeof kind !== "string" || !Object.hasOwn(ASSETS, kind)) return null;
+  return join(ASSET_DIR, ASSETS[kind]);
 }
 
 /**

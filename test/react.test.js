@@ -26,6 +26,9 @@ test("assetPath resolves bundled GIFs and rejects unknown kinds", () => {
   assert.ok(assetPath("error").endsWith("/assets/error.gif"));
   assert.ok(assetPath("port").endsWith("/assets/port.gif"));
   assert.equal(assetPath("nope"), null);
+  assert.equal(assetPath("toString"), null);
+  assert.equal(assetPath("__proto__"), null);
+  assert.equal(assetPath(null), null);
 });
 
 test("react renders GIF and message for each kind on a TTY", async () => {
@@ -44,7 +47,7 @@ test("react is silent in CI, NO_COLOR, disabled config, and non-TTY", async () =
   const cases = [
     { env: { CI: "true" } },
     { env: { NO_COLOR: "1" } },
-    { env: { ERRKY_DISABLED: "1" } },
+    { env: { BUGLOL_DISABLED: "1" } },
     { stream: memoryStream({ isTTY: false }) },
     { config: { ...DEFAULT_CONFIG, enabled: false } },
     { config: { ...DEFAULT_CONFIG, success: false }, kind: "success" },
