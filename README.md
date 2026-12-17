@@ -6,7 +6,7 @@
 
 **Instant terminal feedback for your code — a GIF when it runs, a GIF when it breaks, a GIF when the port is taken.**
 
-[![npm version](https://img.shields.io/npm/v/buglol.svg)](https://www.npmjs.com/package/buglol)
+[![npm version](https://img.shields.io/npm/v/@pankaj-q/buglol.svg)](https://www.npmjs.com/package/@pankaj-q/buglol)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D18-339933.svg)](https://nodejs.org)
 [![dependencies](https://img.shields.io/badge/runtime%20deps-1-important.svg)](package.json)
@@ -40,13 +40,13 @@
 ## Install
 
 ```bash
-npm install --save-dev buglol
+npm install --save-dev @pankaj-q/buglol
 ```
 
-Or run it ad hoc with `npx`:
+This installs the `buglol` command locally. Or run it ad hoc with `npx`:
 
 ```bash
-npx buglol node app.js
+npx @pankaj-q/buglol node app.js
 ```
 
 ## Usage
@@ -70,7 +70,7 @@ because it sees the child's stderr.
 Prefer no wrapper? Add one line at the top of your entry file:
 
 ```js
-import "buglol/auto";
+import "@pankaj-q/buglol/auto";
 ```
 
 - Successful exit → animated reaction (in `beforeExit`)
