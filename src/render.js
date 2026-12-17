@@ -265,6 +265,14 @@ export async function playFrames(stream, frameLines, delays, options = {}) {
   }
 }
 
+function displaySize(gif, stream, options) {
+  const termCols = Number.isInteger(stream.columns) ? stream.columns : 80;
+  const termRows = Number.isInteger(stream.rows) ? stream.rows : 24;
+  const maxCols = Math.min(options.maxCols ?? MAX_COLS, Math.max(8, termCols - 2));
+  const maxLines = Math.min(options.maxLines ?? MAX_LINES, Math.max(4, termRows - 4));
+  return fitSize(gif.width, gif.height, maxCols, maxLines);
+}
+
 /**
  * Render one animated GIF to the terminal. Never throws.
  *
@@ -287,12 +295,7 @@ export async function renderGif(gifPath, options = {}) {
     const gif = decodeGif(readFileSync(gifPath));
     if (gif.frames.length === 0) return;
 
-    const termCols = Number.isInteger(stream.columns) ? stream.columns : 80;
-    const termRows = Number.isInteger(stream.rows) ? stream.rows : 24;
-    const maxCols = Math.min(options.maxCols ?? MAX_COLS, Math.max(8, termCols - 2));
-    const maxLines = Math.min(options.maxLines ?? MAX_LINES, Math.max(4, termRows - 4));
-
-    const size = fitSize(gif.width, gif.height, maxCols, maxLines);
+    const size = displaySize(gif, stream, options);
     const frameLines = gif.frames.map((frame) =>
       toAnsiLines(downsample(frame.rgba, gif.width, gif.height, size.width, size.height), size.width, size.height),
     );
@@ -301,5 +304,33 @@ export async function renderGif(gifPath, options = {}) {
     await playFrames(stream, frameLines, delays, options);
   } catch {
     // Rendering must never break the user's process.
+  }
+}
+
+/**
+ * Synchronous static (first-frame) render for exit-time hooks, where timers
+ * cannot run. Returns ANSI text (ending with a newline) or "" when skipped.
+ * Never throws.
+ *
+ * @param {string} gifPath
+ * @param {{ stream?: NodeJS.WriteStream, maxCols?: number, maxLines?: number }} [options]
+ * @returns {string}
+ */
+export function renderGifStatic(gifPath, options = {}) {
+  try {
+    const stream = options.stream ?? process.stdout;
+    if (!stream || stream.isTTY === false) return "";
+    const gif = decodeGif(readFileSync(gifPath));
+    if (gif.frames.length === 0) return "";
+    const size = displaySize(gif, stream, options);
+    const first = gif.frames[0];
+    const lines = toAnsiLines(
+      downsample(first.rgba, gif.width, gif.height, size.width, size.height),
+      size.width,
+      size.height,
+    );
+    return lines.map((line) => `${line}\x1b[K`).join("\n") + "\n";
+  } catch {
+    return "";
   }
 }

@@ -1,4 +1,150 @@
 #!/usr/bin/env node
-// CLI entry point for `gifrun <command> [args...]`.
-// TODO: spawn command with forwarded stdio (shell: false), propagate exit code,
-//       forward signals, classify outcome, call react(). Must never throw.
+// CLI wrapper: `gifrun <command> [args...]`
+// Spawns the command with inherited stdio (stderr piped only to sniff
+// EADDRINUSE), propagates the exit code, then reacts to the outcome.
+
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { constants } from "node:os";
+import { fileURLToPath } from "node:url";
+
+import { classify } from "../src/detect.js";
+import { react } from "../src/index.js";
+
+const MAX_STDERR_TAIL = 16 * 1024;
+const HERE = dirname(fileURLToPath(import.meta.url));
+
+function usage() {
+  return [
+    "Usage: gifrun <command> [args...]",
+    "",
+    "Examples:",
+    "  gifrun node app.js",
+    "  gifrun npm run dev",
+    "",
+    "Silent in CI, NO_COLOR, non-TTY, or with GIFRUN_DISABLED=1.",
+  ].join("\n");
+}
+
+function version() {
+  try {
+    const pkg = JSON.parse(readFileSync(join(HERE, "..", "package.json"), "utf8"));
+    return pkg.version ?? "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
+
+function signalExitCode(signal) {
+  const num = constants.signals[signal];
+  return num ? 128 + num : 1;
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  if (args.length === 0) {
+    process.stderr.write(usage() + "\n");
+    process.exitCode = 1;
+    return;
+  }
+  if (args[0] === "--help" || args[0] === "-h") {
+    process.stdout.write(usage() + "\n");
+    return;
+  }
+  if (args[0] === "--version" || args[0] === "-v") {
+    process.stdout.write(version() + "\n");
+    return;
+  }
+  if (args[0] === "--") args.shift();
+  if (args.length === 0) {
+    process.stderr.write(usage() + "\n");
+    process.exitCode = 1;
+    return;
+  }
+
+  const [command, ...commandArgs] = args;
+  let stderrTail = "";
+  let spawnError = null;
+  let child;
+
+  try {
+    child = spawn(command, commandArgs, { stdio: ["inherit", "inherit", "pipe"], shell: false });
+  } catch (error) {
+    spawnError = error;
+  }
+
+  if (!child) {
+    process.stderr.write(`gifrun: ${spawnError?.message ?? "failed to spawn command"}\n`);
+    process.exitCode = spawnError?.code === "ENOENT" ? 127 : 1;
+    await react("error");
+    return;
+  }
+
+  const forwardSignal = (signal) => {
+    try {
+      if (!child.killed) child.kill(signal);
+    } catch {
+      // ignore
+    }
+  };
+  const onSigint = () => forwardSignal("SIGINT");
+  const onSigterm = () => forwardSignal("SIGTERM");
+  process.on("SIGINT", onSigint);
+  process.on("SIGTERM", onSigterm);
+
+  if (child.stderr) {
+    child.stderr.on("data", (chunk) => {
+      try {
+        process.stderr.write(chunk);
+      } catch {
+        // ignore
+      }
+      stderrTail = (stderrTail + chunk.toString("utf8")).slice(-MAX_STDERR_TAIL);
+    });
+  }
+
+  const { code, signal } = await new Promise((resolve) => {
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+    child.once("error", (error) => {
+      spawnError = error;
+      finish({ code: null, signal: null });
+    });
+    child.once("close", (exitCode, exitSignal) => finish({ code: exitCode, signal: exitSignal }));
+  });
+
+  process.removeListener("SIGINT", onSigint);
+  process.removeListener("SIGTERM", onSigterm);
+
+  if (spawnError) {
+    process.stderr.write(`gifrun: ${spawnError.message}\n`);
+  }
+
+  if (code !== null && code !== undefined) {
+    process.exitCode = code;
+  } else if (signal) {
+    process.exitCode = signalExitCode(signal);
+  } else {
+    process.exitCode = spawnError?.code === "ENOENT" ? 127 : 1;
+  }
+
+  const kind = classify({ code, signal, stderr: stderrTail, error: spawnError });
+  if (kind) await react(kind);
+}
+
+try {
+  await main();
+} catch (error) {
+  // Wrapper must never crash: report minimally and exit non-zero.
+  try {
+    process.stderr.write(`gifrun: ${error?.message ?? error}\n`);
+  } catch {
+    // ignore
+  }
+  if (process.exitCode === undefined || process.exitCode === 0) process.exitCode = 1;
+}

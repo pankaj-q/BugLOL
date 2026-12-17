@@ -1,0 +1,124 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createServer } from "node:net";
+import { fileURLToPath } from "node:url";
+
+const BIN = fileURLToPath(new URL("../bin/gifrun.js", import.meta.url));
+const FIXTURES = fileURLToPath(new URL("../fixtures/", import.meta.url));
+const PTY_RUNNER = fileURLToPath(new URL("./pty_runner.py", import.meta.url));
+const NODE = process.execPath;
+const cleanEnv = {
+  ...process.env,
+  CI: "",
+  NO_COLOR: "",
+  GIFRUN_DISABLED: "0",
+};
+
+function runGifrun(args, options = {}) {
+  return spawnSync(NODE, [BIN, ...args], { encoding: "utf8", ...options });
+}
+
+/** Run a command inside a pseudo-terminal so stdout isTTY is true. Output is merged. */
+function runInPty(args) {
+  return spawnSync("python3", [PTY_RUNNER, ...args], {
+    encoding: "utf8",
+    env: cleanEnv,
+    timeout: 20000,
+  });
+}
+
+const usesPty = process.platform !== "win32";
+
+test("no args prints usage and exits 1", () => {
+  const res = runGifrun([]);
+  assert.equal(res.status, 1);
+  assert.match(res.stderr, /Usage: gifrun/);
+});
+
+test("--help exits 0, --version prints a version", () => {
+  const help = runGifrun(["--help"]);
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /Usage: gifrun/);
+
+  const ver = runGifrun(["--version"]);
+  assert.equal(ver.status, 0);
+  assert.match(ver.stdout.trim(), /^\d+\.\d+\.\d+/);
+});
+
+test("passes through stdout and exit code 0", () => {
+  const res = runGifrun([NODE, `${FIXTURES}ok.js`], { env: cleanEnv });
+  assert.equal(res.status, 0);
+  assert.match(res.stdout, /fixture-ok/);
+  // non-TTY: no animation printed
+  assert.ok(!res.stdout.includes("Congratulations"));
+});
+
+test("passes through stderr and non-zero exit code on crash", () => {
+  const res = runGifrun([NODE, `${FIXTURES}crash.js`], { env: cleanEnv });
+  assert.equal(res.status, 1);
+  assert.match(res.stderr, /fixture-boom/);
+});
+
+test("unknown command exits 127 with an error message", () => {
+  const res = runGifrun(["definitely-not-a-real-command-xyz"], { env: cleanEnv });
+  assert.equal(res.status, 127);
+  assert.match(res.stderr, /gifrun: /);
+});
+
+test("port already in use is detected and exit code preserved", async () => {
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  try {
+    const res = runGifrun([NODE, `${FIXTURES}listen.js`, String(port)], { env: cleanEnv });
+    assert.equal(res.status, 1);
+    assert.match(res.stderr, /EADDRINUSE/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("PTY: wrapper reacts on success / crash / port busy", async (t) => {
+  if (!usesPty) return t.skip("pseudo-terminal test needs a Unix pty");
+
+  const ok = runInPty([NODE, BIN, NODE, `${FIXTURES}ok.js`]);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /Congratulat/);
+
+  const crash = runInPty([NODE, BIN, NODE, `${FIXTURES}crash.js`]);
+  assert.equal(crash.status, 1);
+  assert.match(crash.stdout, /Mein bug hoon re/);
+
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  try {
+    const busy = runInPty([NODE, BIN, NODE, `${FIXTURES}listen.js`, String(port)]);
+    assert.equal(busy.status, 1);
+    assert.match(busy.stdout, /Port is busy/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("PTY: auto-import reacts on success and crash without changing exit codes", (t) => {
+  if (!usesPty) return t.skip("pseudo-terminal test needs a Unix pty");
+
+  const ok = runInPty([NODE, `${FIXTURES}ok_auto.js`]);
+  assert.equal(ok.status, 0, ok.stdout);
+  assert.match(ok.stdout, /fixture-auto-ok/);
+  assert.match(ok.stdout, /Congratulat/);
+
+  const crash = runInPty([NODE, `${FIXTURES}crash_auto.js`]);
+  assert.equal(crash.status, 1);
+  assert.match(crash.stdout, /Mein bug hoon re/);
+  assert.match(crash.stdout, /fixture-auto-boom/);
+});
+
+test("auto-import is silent when output is not a TTY", () => {
+  const res = spawnSync(NODE, [`${FIXTURES}ok_auto.js`], { encoding: "utf8", env: cleanEnv });
+  assert.equal(res.status, 0);
+  assert.match(res.stdout, /fixture-auto-ok/);
+  assert.ok(!res.stdout.includes("Congratulat"));
+});

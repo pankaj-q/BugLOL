@@ -1,3 +1,61 @@
 // Side-effect entry: `import "gifrun/auto"`.
-// TODO: register hooks for uncaughtException, unhandledRejection and process exit.
-//       Handlers must never throw and must not alter the exit code.
+// Non-invasive hooks: never swallows errors, never changes the exit code.
+// - success: plays the animation in `beforeExit` (exit code 0)
+// - errors: draws a static frame synchronously in `uncaughtExceptionMonitor`
+// - fallback: static frame in `exit` (explicit process.exit, fatal errors)
+
+import { writeSync } from "node:fs";
+
+import { isEnabledFor, isSilent, loadConfig } from "./config.js";
+import { MESSAGES, assetPath, react } from "./index.js";
+import { renderGifStatic } from "./render.js";
+
+const REGISTERED = Symbol.for("gifrun.auto.registered");
+
+if (!globalThis[REGISTERED]) {
+  globalThis[REGISTERED] = true;
+  installHooks();
+}
+
+function installHooks() {
+  let reacted = false;
+
+  const allowed = (kind) => {
+    try {
+      return isEnabledFor(loadConfig(process.cwd()), kind) && !isSilent(process.env, process.stdout);
+    } catch {
+      return false;
+    }
+  };
+
+  const reactSync = (kind) => {
+    if (reacted) return;
+    reacted = true;
+    try {
+      if (!allowed(kind)) return;
+      const frame = renderGifStatic(assetPath(kind));
+      if (frame) writeSync(1, `\n${frame}${MESSAGES[kind]}\n`);
+    } catch {
+      // ignore — exit is already in progress
+    }
+  };
+
+  const reactAsync = async (kind) => {
+    if (reacted) return;
+    reacted = true;
+    try {
+      if (!allowed(kind)) return;
+      await react(kind);
+    } catch {
+      // ignore
+    }
+  };
+
+  process.on("uncaughtExceptionMonitor", () => reactSync("error"));
+  process.on("beforeExit", (code) => {
+    if (code === 0) void reactAsync("success");
+  });
+  process.on("exit", (code) => {
+    reactSync(code === 0 ? "success" : "error");
+  });
+}

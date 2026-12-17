@@ -8,7 +8,7 @@ Pipeline per asset:
   4. quantize to a compact palette with a transparent background index
   5. save animated GIF (loop forever) + preview contact sheet
 
-Outputs: assets/success.gif, assets/error.gif, assets/port.gif, assets/preview.png
+Outputs: assets/success.gif, assets/error.gif, assets/port.gif, docs/preview.png
 Requires: Python 3 + Pillow, macOS + swiftc (asset generation only, dev-time).
 Usage:    python3 scripts/gen_assets.py
 """
@@ -228,7 +228,9 @@ def main() -> None:
             print(f"  {out.relative_to(ROOT)}  {frames[0].width}×{frames[0].height}  "
                   f"{len(frames)} frames  {out.stat().st_size / 1024:.0f} KB")
 
-    preview = ASSETS / "preview.png"
+    docs = ROOT / "docs"
+    docs.mkdir(exist_ok=True)
+    preview = docs / "preview.png"
     make_preview(frames_by_name, preview)
     print(f"  {preview.relative_to(ROOT)}  {preview.stat().st_size / 1024:.0f} KB")
     print(f"  total gif size: {total / 1024:.0f} KB")
