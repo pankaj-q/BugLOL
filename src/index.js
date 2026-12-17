@@ -55,7 +55,7 @@ export function headerText(kind) {
 export function captionText(kind) {
   const style = STATUS[kind];
   if (!style) return "";
-  return `\n${style.color}${MESSAGES[kind]}${RESET}\n`;
+  return `${style.color}${MESSAGES[kind]}${RESET}\n`;
 }
 
 /**

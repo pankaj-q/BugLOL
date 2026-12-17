@@ -34,7 +34,7 @@
 - **Two ways to use** — wrap any command, or add a single import
 - **Smart detection** — success, crash, and `EADDRINUSE` port conflicts
 - **Real GIFs in modern terminals** — native inline-image protocols for iTerm2, WezTerm, kitty, and Ghostty (full resolution, original animation)
-- **Works everywhere else** — automatic half-block (`▀`) fallback (VS Code terminal, macOS Terminal.app, Windows Terminal, etc.) with truecolor → 256-color fallback, real transparency, and color-coded status headers (green success, red error, amber port busy)
+- **Works everywhere else** — automatic half-block (`▀`) fallback (VS Code terminal, macOS Terminal.app, Windows Terminal, etc.) with truecolor → 256-color fallback, edge sharpening, real transparency, color-coded status headers (green success, red error, amber port busy), and full-terminal-height scaling
 - **Respectful by default** — silent in CI, with `NO_COLOR`, on non-TTY output, or when disabled
 - **Safe by design** — never crashes your app, never hides errors, never changes the exit code
 - **Tiny** — ~72 KB packed, 1 pure-JS runtime dependency, no native modules
@@ -116,7 +116,7 @@ All keys are optional; invalid values are ignored.
 
 - **iTerm2 / WezTerm** → the original animated GIF is sent via the iTerm2 inline-image protocol (OSC 1337) at full resolution.
 - **kitty / Ghostty** → every GIF frame is encoded to PNG in memory and sent with the kitty graphics protocol, with per-frame delays, finite looping, and transparency.
-- **Everything else** (VS Code terminal, macOS Terminal.app, Windows Terminal, tmux/screen, pipes) → the GIF is decoded with [`gifuct-js`](https://www.npmjs.com/package/gifuct-js) and drawn as half-block (`▀`) ANSI frames for your terminal height. Colors are detected automatically: 24-bit truecolor where supported, otherwise a nearest-match xterm-256 palette.
+- **Everything else** (VS Code terminal, macOS Terminal.app, Windows Terminal, tmux/screen, pipes) → the GIF is decoded with [`gifuct-js`](https://www.npmjs.com/package/gifuct-js), area-downsampled, lightly sharpened, and drawn as half-block (`▀`) ANSI frames using as much of the terminal as possible. Colors are detected automatically: 24-bit truecolor where supported, otherwise a nearest-match xterm-256 palette.
 
 Each reaction starts with a colored status line (`● SUCCESS` green, `● ERROR` red, `● PORT BUSY` amber), and the caption below matches that color. Animation is capped at 2 seconds, the cursor is hidden only while playing and always restored, and the final frame stays on screen with the caption underneath.
 

@@ -13,9 +13,10 @@ import {
   nativeBox,
 } from "./native.js";
 
-export const MAX_COLS = 72;
-export const MAX_LINES = 30;
+export const MAX_COLS = 90;
+export const MAX_LINES = 45;
 export const MAX_DURATION_MS = 2000;
+const SHARPEN_AMOUNT = 0.7;
 
 const HIDE_CURSOR = "\x1b[?25l";
 const SHOW_CURSOR = "\x1b[?25h";
@@ -25,7 +26,16 @@ const ALPHA_CUTOFF = 48;
 
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const TRUE_COLOR_TERM_PROGRAMS = new Set(["iterm.app", "wezterm", "vscode", "ghostty", "hyper", "tabby", "rio"]);
+const TRUE_COLOR_TERM_PROGRAMS = new Set([
+  "iterm.app",
+  "wezterm",
+  "vscode",
+  "ghostty",
+  "hyper",
+  "tabby",
+  "rio",
+  "windows_terminal",
+]);
 
 /**
  * Decide between 24-bit color and xterm-256 based on terminal environment.
@@ -42,6 +52,9 @@ export function detectColorMode(env = process.env) {
 
   const program = String(env.TERM_PROGRAM ?? "").toLowerCase();
   if (TRUE_COLOR_TERM_PROGRAMS.has(program)) return "truecolor";
+  if (env.WT_SESSION) return "truecolor";
+  const vte = Number(env.VTE_VERSION);
+  if (Number.isFinite(vte) && vte >= 3600) return "truecolor";
 
   return "256";
 }
@@ -226,6 +239,47 @@ export function downsample(rgba, srcW, srcH, dstW, dstH) {
 }
 
 /**
+ * Light unsharp mask on opaque pixels. Downscaling a 90x102 GIF onto a small
+ * terminal grid softens edges; this restores definition and contrast.
+ *
+ * @param {Uint8ClampedArray} rgba
+ * @param {number} width
+ * @param {number} height
+ * @param {number} [amount]
+ * @returns {Uint8ClampedArray}
+ */
+export function sharpen(rgba, width, height, amount = SHARPEN_AMOUNT) {
+  const out = new Uint8ClampedArray(rgba);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (rgba[i + 3] === 0) continue;
+      for (let c = 0; c < 3; c++) {
+        let sum = 0;
+        let count = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const nx = x + dx;
+            const ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+            const j = (ny * width + nx) * 4;
+            if (rgba[j + 3] === 0) continue;
+            sum += rgba[j + c];
+            count++;
+          }
+        }
+        if (!count) continue;
+        const blurred = sum / count;
+        const value = rgba[i + c] + amount * (rgba[i + c] - blurred);
+        out[i + c] = value < 0 ? 0 : value > 255 ? 255 : value;
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * Convert RGBA pixels into half-block ANSI lines ("▀" = top pixel fg, bottom bg).
  * Transparent pixels emit spaces with default background.
  * Uses 24-bit color by default; pass `{ truecolor: false }` to emit xterm-256 codes.
@@ -354,7 +408,7 @@ function displaySize(gif, stream, options) {
   const termRows = Number.isInteger(stream.rows) ? stream.rows : 24;
   // Leave room for the status header, caption, and the shell prompt after the frame.
   const maxCols = Math.min(options.maxCols ?? MAX_COLS, Math.max(8, termCols - 2));
-  const maxLines = Math.min(options.maxLines ?? MAX_LINES, Math.max(4, termRows - 5));
+  const maxLines = Math.min(options.maxLines ?? MAX_LINES, Math.max(4, termRows - 4));
   return fitSize(gif.width, gif.height, maxCols, maxLines);
 }
 
@@ -413,11 +467,14 @@ export async function renderGif(gifPath, options = {}) {
 
     const size = displaySize(gif, stream, options);
     const truecolor = detectColorMode(env) === "truecolor";
-    const frameLines = gif.frames.map((frame) =>
-      toAnsiLines(downsample(frame.rgba, gif.width, gif.height, size.width, size.height), size.width, size.height, {
-        truecolor,
-      }),
-    );
+    const frameLines = gif.frames.map((frame) => {
+      const pixels = sharpen(
+        downsample(frame.rgba, gif.width, gif.height, size.width, size.height),
+        size.width,
+        size.height,
+      );
+      return toAnsiLines(pixels, size.width, size.height, { truecolor });
+    });
     const delays = gif.frames.map((frame) => frame.delay);
 
     await playFrames(stream, frameLines, delays, options);
@@ -469,12 +526,12 @@ export function renderGifStatic(gifPath, options = {}) {
     const size = displaySize(gif, stream, options);
     const truecolor = detectColorMode(env) === "truecolor";
     const first = gif.frames[0];
-    const lines = toAnsiLines(
+    const pixels = sharpen(
       downsample(first.rgba, gif.width, gif.height, size.width, size.height),
       size.width,
       size.height,
-      { truecolor },
     );
+    const lines = toAnsiLines(pixels, size.width, size.height, { truecolor });
     return lines.map((line) => `${line}\x1b[K`).join("\n") + "\n";
   } catch {
     return "";

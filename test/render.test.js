@@ -10,6 +10,7 @@ import {
   playFrames,
   renderGif,
   rgbToAnsi256,
+  sharpen,
   toAnsiLines,
 } from "../src/render.js";
 
@@ -86,9 +87,37 @@ test("detectColorMode picks truecolor only for capable terminals", () => {
   assert.equal(detectColorMode({ TERM: "xterm-kitty" }), "truecolor");
   assert.equal(detectColorMode({ TERM_PROGRAM: "iTerm.app" }), "truecolor");
   assert.equal(detectColorMode({ TERM_PROGRAM: "vscode" }), "truecolor");
+  assert.equal(detectColorMode({ TERM_PROGRAM: "Windows_Terminal" }), "truecolor");
+  assert.equal(detectColorMode({ WT_SESSION: "abc" }), "truecolor");
+  assert.equal(detectColorMode({ VTE_VERSION: "7000" }), "truecolor");
+  assert.equal(detectColorMode({ VTE_VERSION: "3000" }), "256");
   assert.equal(detectColorMode({ TERM: "xterm-256color", TERM_PROGRAM: "Apple_Terminal" }), "256");
   assert.equal(detectColorMode({ TERM: "xterm-256color" }), "256");
   assert.equal(detectColorMode({}), "256");
+});
+
+test("sharpen restores edge contrast without changing alpha", () => {
+  const size = 5;
+  const rgba = new Uint8ClampedArray(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    rgba[i * 4] = 100;
+    rgba[i * 4 + 1] = 100;
+    rgba[i * 4 + 2] = 100;
+    rgba[i * 4 + 3] = 255;
+  }
+  const center = (2 * size + 2) * 4;
+  rgba[center] = 150;
+  rgba[center + 1] = 150;
+  rgba[center + 2] = 150;
+
+  const out = sharpen(rgba, size, size, 1);
+  assert.ok(out[center] > 150, `center should get sharper (${out[center]})`);
+  assert.equal(out[center + 3], 255);
+  assert.equal(out[0], 100); // far flat area stays flat
+  assert.equal(out[3], 255);
+
+  const transparent = new Uint8ClampedArray(4 * 2 * 4);
+  assert.deepEqual(Array.from(sharpen(transparent, 4, 2)), Array.from(transparent));
 });
 
 test("rgbToAnsi256 maps to color cube and grayscale ramp", () => {
