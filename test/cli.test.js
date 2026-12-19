@@ -3,6 +3,11 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { appSettingsFiles } from "../src/native.js";
 
 const BIN = fileURLToPath(new URL("../bin/buglol.js", import.meta.url));
 const FIXTURES = fileURLToPath(new URL("../fixtures/", import.meta.url));
@@ -14,6 +19,7 @@ const cleanEnv = {
   NO_COLOR: "",
   BUGLOL_DISABLED: "0",
   BUGLOL_PROTOCOL: "half",
+  BUGLOL_VIEWER: "0",
 };
 
 function runGifrun(args, options = {}) {
@@ -45,6 +51,24 @@ test("--help exits 0, --version prints a version", () => {
   const ver = runGifrun(["--version"]);
   assert.equal(ver.status, 0);
   assert.match(ver.stdout.trim(), /^\d+\.\d+\.\d+/);
+});
+
+test("setup enables editor inline-image settings in the selected home", () => {
+  const home = mkdtempSync(join(tmpdir(), "buglol-cli-setup-"));
+  const res = runGifrun(["setup"], {
+    env: { ...cleanEnv, HOME: home, APPDATA: home, VSCODE_IPC_HOOK_CLI: "", CURSOR_TRACE_ID: "" },
+  });
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stdout, /inline terminal images/);
+  // One default editor settings file should have been created under HOME.
+  const created = appSettingsFiles({ HOME: home, APPDATA: home }).filter((f) => {
+    try {
+      return readFileSync(f, "utf8").includes("terminal.integrated.enableImages");
+    } catch {
+      return false;
+    }
+  });
+  assert.equal(created.length, 1);
 });
 
 test("passes through stdout and exit code 0", () => {

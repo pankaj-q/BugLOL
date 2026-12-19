@@ -15,6 +15,7 @@ import {
   xtermFrameSequence,
   xtermImageId,
 } from "./native.js";
+import { openInViewer } from "./viewer.js";
 
 export const MAX_COLS = 90;
 export const MAX_LINES = 45;
@@ -406,6 +407,21 @@ export async function playFrames(stream, frameLines, delays, options = {}) {
   }
 }
 
+function halfBlockForced(env) {
+  const forced = String(env?.BUGLOL_PROTOCOL ?? "").trim().toLowerCase();
+  return ["half", "halfblock", "none", "off", "0"].includes(forced);
+}
+
+function tryViewerFallback(gifPath, env, options) {
+  if (detectImageProtocol(env) !== null) return false;
+  if (halfBlockForced(env)) return false;
+  return openInViewer(gifPath, {
+    env,
+    config: options.config,
+    spawnImpl: options.spawnImpl,
+  });
+}
+
 function displaySize(gif, stream, options) {
   const termCols = Number.isInteger(stream.columns) ? stream.columns : 80;
   const termRows = Number.isInteger(stream.rows) ? stream.rows : 24;
@@ -425,6 +441,8 @@ function displaySize(gif, stream, options) {
  *   maxLines?: number,
  *   maxDurationMs?: number,
  *   sleep?: (ms: number) => Promise<void>,
+ *   config?: import("./config.js").Config,
+ *   spawnImpl?: typeof import("node:child_process").spawn,
  * }} [options]
  * @returns {Promise<void>}
  */
@@ -437,6 +455,7 @@ export async function renderGif(gifPath, options = {}) {
     const env = options.env ?? process.env;
     const protocol = detectImageProtocol(env);
     const raw = readFileSync(gifPath);
+    if (!protocol && tryViewerFallback(gifPath, env, options)) return;
 
     if (protocol === "iterm") {
       if (raw.length < 10) return;
@@ -515,7 +534,14 @@ export async function renderGif(gifPath, options = {}) {
  * Never throws.
  *
  * @param {string} gifPath
- * @param {{ stream?: NodeJS.WriteStream, maxCols?: number, maxLines?: number }} [options]
+ * @param {{
+ *   stream?: NodeJS.WriteStream,
+ *   maxCols?: number,
+ *   maxLines?: number,
+ *   env?: NodeJS.ProcessEnv,
+ *   config?: import("./config.js").Config,
+ *   spawnImpl?: typeof import("node:child_process").spawn,
+ * }} [options]
  * @returns {string}
  */
 export function renderGifStatic(gifPath, options = {}) {
@@ -525,6 +551,7 @@ export function renderGifStatic(gifPath, options = {}) {
     const env = options.env ?? process.env;
     const protocol = detectImageProtocol(env);
     const raw = readFileSync(gifPath);
+    if (!protocol && tryViewerFallback(gifPath, env, options)) return "\n";
 
     if (protocol === "iterm") {
       if (raw.length < 10) return "";

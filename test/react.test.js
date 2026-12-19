@@ -39,7 +39,7 @@ test("react renders GIF and message for each kind on a TTY", async () => {
   };
   for (const kind of ["success", "error", "port"]) {
     const stream = memoryStream();
-    await react(kind, { stream, env: {}, config: DEFAULT_CONFIG, ...fast });
+    await react(kind, { stream, env: { BUGLOL_VIEWER: "0" }, config: DEFAULT_CONFIG, ...fast });
     const out = stream.chunks.join("");
     assert.ok(out.includes("\x1b[?25l"), `${kind} hides cursor`);
     assert.ok(out.includes("\x1b[?25h"), `${kind} restores cursor`);
@@ -57,7 +57,7 @@ test("react uses truecolor codes when the terminal supports them", async () => {
   const stream = memoryStream();
   await react("success", {
     stream,
-    env: { COLORTERM: "truecolor" },
+    env: { COLORTERM: "truecolor", BUGLOL_VIEWER: "0" },
     config: DEFAULT_CONFIG,
     ...fast,
   });
@@ -89,7 +89,7 @@ test("react is silent in CI, NO_COLOR, disabled config, and non-TTY", async () =
 
 test("react ignores unknown kinds and never throws on broken streams", async () => {
   const stream = memoryStream();
-  await react("unknown", { stream, env: {}, config: DEFAULT_CONFIG, ...fast });
+  await react("unknown", { stream, env: { BUGLOL_VIEWER: "0" }, config: DEFAULT_CONFIG, ...fast });
   assert.equal(stream.chunks.length, 0);
 
   const broken = {
@@ -101,6 +101,6 @@ test("react ignores unknown kinds and never throws on broken streams", async () 
     },
   };
   await assert.doesNotReject(() =>
-    react("success", { stream: broken, env: {}, config: DEFAULT_CONFIG, ...fast }),
+    react("success", { stream: broken, env: { BUGLOL_VIEWER: "0" }, config: DEFAULT_CONFIG, ...fast }),
   );
 });

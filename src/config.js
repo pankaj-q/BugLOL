@@ -3,10 +3,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** @typedef {{ enabled: boolean, success: boolean, error: boolean, port: boolean }} Config */
+/** @typedef {{ enabled: boolean, success: boolean, error: boolean, port: boolean, viewer: boolean }} Config */
 
 const CONFIG_FILE = ".buglolrc.json";
-const BOOLEAN_KEYS = ["enabled", "success", "error", "port"];
+const BOOLEAN_KEYS = ["enabled", "success", "error", "port", "viewer"];
 const DEFAULT_RUNNING_AFTER_MS = 2000;
 
 /**
@@ -32,6 +32,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   success: true,
   error: true,
   port: true,
+  viewer: true,
 });
 
 /**

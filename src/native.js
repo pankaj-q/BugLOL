@@ -15,7 +15,7 @@ const ST = "\x1b\\";
 const APC = "\x1b_G";
 
 /** Minimal JSONC parser for VS Code / Cursor settings.json files. */
-function parseJsonc(text) {
+export function parseJsonc(text) {
   let out = "";
   let inString = false;
   for (let i = 0; i < text.length; i++) {
@@ -60,8 +60,8 @@ function readJsonc(file) {
   }
 }
 
-function appSettingsFiles(env) {
-  const home = homedir();
+export function appSettingsFiles(env = process.env) {
+  const home = env?.HOME || env?.USERPROFILE || homedir();
   const apps = ["Cursor", "Code", "Windsurf"];
   if (process.platform === "darwin") {
     return apps.map((app) => join(home, "Library", "Application Support", app, "User", "settings.json"));

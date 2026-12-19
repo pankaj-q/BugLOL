@@ -44,7 +44,10 @@ function installHooks() {
     if (!claim(kind)) return;
     try {
       if (!allowed(kind)) return;
-      const frame = renderGifStatic(assetPath(kind));
+      const frame = renderGifStatic(assetPath(kind), {
+        env: process.env,
+        config: loadConfig(process.cwd()),
+      });
       if (frame) writeSync(1, headerText(kind) + frame + captionText(kind));
     } catch {
       // ignore — exit is already in progress

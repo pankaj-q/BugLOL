@@ -5,6 +5,7 @@ export interface Config {
   success: boolean;
   error: boolean;
   port: boolean;
+  viewer?: boolean;
 }
 
 export interface ReactOptions {
@@ -16,6 +17,7 @@ export interface ReactOptions {
   maxLines?: number;
   maxDurationMs?: number;
   sleep?: (ms: number) => Promise<void>;
+  spawnImpl?: typeof import("node:child_process").spawn;
 }
 
 export const ASSETS: Readonly<Record<Kind, string>>;

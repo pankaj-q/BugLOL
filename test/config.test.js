@@ -46,6 +46,12 @@ test("wrong types and unknown keys are ignored", () => {
   assert.deepEqual(normalizeConfig([1, 2]), DEFAULT_CONFIG);
 });
 
+test("viewer config flag is normalized and can be disabled", () => {
+  assert.equal(DEFAULT_CONFIG.viewer, true);
+  assert.equal(normalizeConfig({ viewer: false }).viewer, false);
+  assert.equal(normalizeConfig({ viewer: "no" }).viewer, true);
+});
+
 test("isEnabledFor respects master switch and per-kind flag", () => {
   assert.equal(isEnabledFor(DEFAULT_CONFIG, "success"), true);
   assert.equal(isEnabledFor({ ...DEFAULT_CONFIG, enabled: false }, "success"), false);

@@ -1,16 +1,16 @@
 {
   "name": "@pankaj-q/buglol",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "description": "Show a funny cat GIF in your terminal when your code runs, crashes, or a port is busy.",
   "license": "MIT",
   "author": "Pankaj",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pankaj-q/npmExtension.git"
+    "url": "git+https://github.com/pankaj-q/BugLOL.git"
   },
-  "homepage": "https://github.com/pankaj-q/npmExtension#readme",
+  "homepage": "https://github.com/pankaj-q/BugLOL#readme",
   "bugs": {
-    "url": "https://github.com/pankaj-q/npmExtension/issues"
+    "url": "https://github.com/pankaj-q/BugLOL/issues"
   },
   "type": "module",
   "main": "./src/index.js",

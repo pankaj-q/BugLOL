@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { classify, isPortBusy } from "../src/detect.js";
 import { runningAfterMs } from "../src/config.js";
 import { react } from "../src/index.js";
+import { enableEditorImages } from "../src/setup.js";
 
 const MAX_STDERR_TAIL = 16 * 1024;
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -23,6 +24,7 @@ function usage() {
     "Examples:",
     "  buglol node app.js",
     "  buglol npm run dev",
+    "  buglol setup        enable crisp inline images in Cursor / VS Code",
     "",
     "Silent in CI, NO_COLOR, non-TTY, or with BUGLOL_DISABLED=1.",
   ].join("\n");
@@ -55,6 +57,24 @@ async function main() {
   }
   if (args[0] === "--version" || args[0] === "-v") {
     process.stdout.write(version() + "\n");
+    return;
+  }
+  if (args[0] === "setup" || args[0] === "--setup") {
+    const results = enableEditorImages(process.env);
+    let errors = 0;
+    for (const result of results) {
+      if (result.error) {
+        errors += 1;
+        process.stdout.write(`buglol: could not update ${result.file}: ${result.error}\n`);
+      } else {
+        const state = result.changed ? "enabled" : "already enabled";
+        process.stdout.write(`buglol: ${state} inline terminal images in ${result.file}\n`);
+      }
+    }
+    if (results.length > 0 && errors < results.length) {
+      process.stdout.write("Restart your editor terminal to apply.\n");
+    }
+    if (results.length > 0 && errors === results.length) process.exitCode = 1;
     return;
   }
   if (args[0] === "--") args.shift();
